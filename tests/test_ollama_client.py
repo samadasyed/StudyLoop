@@ -86,7 +86,6 @@ class OllamaChatClientTest(TestCase):
                                     "start_line": 1,
                                     "end_line": 3,
                                 },
-                                "answer": "",
                             }
                         ),
                         "thinking": "I should inspect the source.",
@@ -98,11 +97,7 @@ class OllamaChatClientTest(TestCase):
                 {
                     "message": {
                         "role": "assistant",
-                        "content": json.dumps(
-                            {
-                                "answer": "The function returns 42.",
-                            }
-                        ),
+                        "content": "The function returns 42.",
                     },
                     "prompt_eval_count": 180,
                     "eval_count": 12,
@@ -171,9 +166,7 @@ class OllamaChatClientTest(TestCase):
         self.assertEqual(
             tool_result["tool_result"]["name"], "read_file"
         )
-        self.assertEqual(
-            list(second_payload["format"]["properties"]), ["answer"]
-        )
+        self.assertNotIn("format", second_payload)
 
     def test_rejects_unavailable_structured_tool_action(self) -> None:
         requester = FakeRequester(
@@ -186,7 +179,6 @@ class OllamaChatClientTest(TestCase):
                                 "action": "tool",
                                 "tool_name": "read_file",
                                 "arguments": {"path": "sample.py"},
-                                "answer": "",
                             }
                         ),
                     },
@@ -212,7 +204,7 @@ class OllamaChatClientTest(TestCase):
         raw = {
             "message": {
                 "role": "assistant",
-                "content": json.dumps({"answer": ""}),
+                "content": "",
             },
             "done": True,
         }
@@ -242,5 +234,33 @@ class OllamaChatClientTest(TestCase):
             input_items=[{"role": "user", "content": "What does it return?"}],
         )
         self.assertTrue(response.requires_followup)
+        self.assertEqual(response.followup_reason, "thinking_without_final")
         self.assertEqual(response.thinking_text, "I should inspect the source first.")
         self.assertEqual(response.raw, raw)
+
+    def test_final_signal_requests_plain_text_followup(self) -> None:
+        raw = {
+            "message": {
+                "role": "assistant",
+                "content": json.dumps(
+                    {"action": "final", "tool_name": "", "arguments": {}}
+                ),
+            },
+            "done": True,
+        }
+        requester = FakeRequester([raw])
+        response = client(requester).create_response(
+            instructions="Use source.",
+            input_items=[{"role": "user", "content": "What does it return?"}],
+            tools=[
+                {
+                    "type": "function",
+                    "name": "glob",
+                    "description": "List files.",
+                    "parameters": {"type": "object"},
+                }
+            ],
+        )
+        self.assertTrue(response.requires_followup)
+        self.assertEqual(response.followup_reason, "final_signal")
+        self.assertEqual(response.output_text, "")

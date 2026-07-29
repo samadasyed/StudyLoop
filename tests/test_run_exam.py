@@ -44,6 +44,7 @@ def response(
     thinking: str = "",
     continuation_items: list[dict] | None = None,
     requires_followup: bool = False,
+    followup_reason: str | None = None,
 ) -> ModelResponse:
     items = outputs or []
     return ModelResponse(
@@ -55,6 +56,7 @@ def response(
         continuation_items=continuation_items,
         thinking_text=thinking,
         requires_followup=requires_followup,
+        followup_reason=followup_reason,
     )
 
 
@@ -78,6 +80,28 @@ class RunExamTest(TestCase):
                             ),
                         }
                     ]
+                ),
+                response(
+                    continuation_items=[
+                        {
+                            "type": "ollama_message",
+                            "message": {
+                                "role": "assistant",
+                                "content": json.dumps(
+                                    {
+                                        "action": "final",
+                                        "tool_name": "",
+                                        "arguments": {},
+                                    }
+                                ),
+                            },
+                            "call_ids": [],
+                            "call_names": [],
+                            "tool_protocol": "json_action",
+                        }
+                    ],
+                    requires_followup=True,
+                    followup_reason="final_signal",
                 ),
                 response(
                     text=(
@@ -130,8 +154,8 @@ class RunExamTest(TestCase):
             record = records[0]
             self.assertEqual(record.score_lenient, 100.0)
             self.assertEqual(record.score_strict, 100.0)
-            self.assertEqual(record.input_tokens, 20)
-            self.assertEqual(record.output_tokens, 10)
+            self.assertEqual(record.input_tokens, 30)
+            self.assertEqual(record.output_tokens, 15)
             self.assertEqual(record.max_prompt_tokens, 10)
             self.assertFalse(record.evaluation_thinking)
             self.assertFalse(record.study_thinking)
@@ -147,6 +171,8 @@ class RunExamTest(TestCase):
                     "run_started",
                     "model_response",
                     "tool_call",
+                    "model_response",
+                    "model_followup",
                     "model_response",
                     "grader_response",
                     "run_completed",
@@ -196,6 +222,7 @@ class RunExamTest(TestCase):
                         }
                     ],
                     requires_followup=True,
+                    followup_reason="thinking_without_action",
                 ),
                 response(
                     text="Call `answer()`; it returns 42.",

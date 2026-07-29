@@ -85,12 +85,13 @@ architectural maximum.
 
 Every Gemma condition uses the same structured JSON action protocol over
 Ollama's native chat endpoint. On each turn Gemma returns one schema-constrained
-object that either requests one of `glob`, `grep`, or `read_file`, or contains
-the final answer. Once the tool budget is exhausted, the response schema narrows
-to a single required `answer` field. Tool results are returned to Gemma as JSON
+object that either requests one of `glob`, `grep`, or `read_file`, or emits a
+short final-readiness signal. A readiness signal, or exhaustion of the tool
+budget, starts a separate tool-free turn in which Gemma returns the substantive
+final answer as plain text. Tool results are returned to Gemma as JSON
 conversation messages. Thinking, when enabled, remains in Ollama's separate
 `thinking` field. Raw Ollama responses are logged before any parse failure is
-raised.
+raised. This split prevents long code answers from depending on JSON escaping.
 
 This compatibility layer was frozen after the first live engineering attempt.
 In that attempt, Gemma emitted an argument-bearing `glob` control sequence, but

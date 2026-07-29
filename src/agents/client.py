@@ -19,6 +19,7 @@ class ModelResponse:
     continuation_items: list[dict[str, Any]] | None = None
     thinking_text: str = ""
     requires_followup: bool = False
+    followup_reason: str | None = None
 
 
 class ModelClient(Protocol):
@@ -240,7 +241,6 @@ class OllamaChatClient:
         payload: dict[str, Any] = {
             "model": self.model,
             "messages": _ollama_messages(action_instructions, input_items),
-            "format": action_schema,
             "stream": False,
             "think": self.thinking,
             "options": {
@@ -250,6 +250,8 @@ class OllamaChatClient:
                 "num_predict": self.max_output_tokens,
             },
         }
+        if action_schema is not None:
+            payload["format"] = action_schema
         raw = self._requester(
             "POST",
             f"{self.base_url}/api/chat",
@@ -286,8 +288,23 @@ class OllamaChatClient:
                     ],
                     thinking_text=thinking,
                     requires_followup=True,
+                    followup_reason=(
+                        "thinking_without_action"
+                        if tool_names
+                        else "thinking_without_final"
+                    ),
                 )
-            action = _parse_ollama_action(content, tool_names=tool_names)
+            if tool_names:
+                action = _parse_ollama_action(content)
+            else:
+                if not content.strip():
+                    raise OllamaError("Ollama final answer must be non-empty text")
+                action = {
+                    "action": "final",
+                    "tool_name": "",
+                    "arguments": {},
+                    "answer": content,
+                }
         except OllamaError as exc:
             raise OllamaResponseError(str(exc), raw=raw) from exc
         output_items: list[dict[str, Any]] = []
@@ -315,6 +332,25 @@ class OllamaChatClient:
                     }
                 )
                 output_text = ""
+            elif tool_names:
+                continuation = {
+                    "type": "ollama_message",
+                    "message": {"role": "assistant", "content": content},
+                    "call_ids": [],
+                    "call_names": [],
+                    "tool_protocol": "json_action",
+                }
+                return ModelResponse(
+                    output_text="",
+                    output_items=[],
+                    raw=raw,
+                    input_tokens=_optional_int(raw.get("prompt_eval_count")),
+                    output_tokens=_optional_int(raw.get("eval_count")),
+                    continuation_items=[continuation],
+                    thinking_text=thinking,
+                    requires_followup=True,
+                    followup_reason="final_signal",
+                )
             else:
                 output_text = action["answer"]
         except OllamaError as exc:
@@ -418,14 +454,13 @@ def _ollama_messages(
 def _ollama_action_protocol(
     instructions: str,
     tools: list[dict[str, Any]] | None,
-) -> tuple[str, dict[str, Any], set[str]]:
+) -> tuple[str, dict[str, Any] | None, set[str]]:
     tool_definitions = tools or []
     try:
         tool_names = {str(tool["name"]) for tool in tool_definitions}
     except KeyError as exc:
         raise OllamaError(f"Invalid repository tool schema: missing {exc}") from exc
     if tool_definitions:
-        action_values = ["tool", "final"]
         name_values = ["", *sorted(tool_names)]
         availability = (
             "The available repository tool schemas are:\n"
@@ -434,21 +469,21 @@ def _ollama_action_protocol(
         protocol = (
             "\n\nRepository action protocol:\n"
             f"{availability}\n"
-            "Return exactly one JSON object with the keys action, tool_name, "
-            "arguments, and answer. Use action \"tool\" to request one tool or "
-            "action \"final\" to answer the question. For a tool action, set "
-            "answer to an empty string. For a final action, set tool_name to an "
-            "empty string and arguments to an empty object."
+            "Return exactly one short JSON object with the keys action, "
+            "tool_name, and arguments. Use action \"tool\" to request one tool "
+            "or action \"final\" to signal that you are ready to answer. For a "
+            "final action, set tool_name to an empty string and arguments to an "
+            "empty object. Do not put the substantive final answer in this JSON "
+            "object; it will be requested on a separate tool-free turn."
         )
         schema = {
             "type": "object",
             "properties": {
-                "action": {"type": "string", "enum": action_values},
+                "action": {"type": "string", "enum": ["tool", "final"]},
                 "tool_name": {"type": "string", "enum": name_values},
                 "arguments": {"type": "object"},
-                "answer": {"type": "string"},
             },
-            "required": ["action", "tool_name", "arguments", "answer"],
+            "required": ["action", "tool_name", "arguments"],
             "additionalProperties": False,
         }
     else:
@@ -456,56 +491,34 @@ def _ollama_action_protocol(
         protocol = (
             "\n\nFinal-answer protocol:\n"
             f"{availability}\n"
-            "Return exactly one JSON object with the single key answer. Put the "
-            "complete, non-empty final answer in that field."
+            "Return the complete, non-empty final answer as plain text. Do not "
+            "wrap it in JSON or request another tool."
         )
-        schema = {
-            "type": "object",
-            "properties": {"answer": {"type": "string", "minLength": 1}},
-            "required": ["answer"],
-            "additionalProperties": False,
-        }
+        schema = None
     return instructions + protocol, schema, tool_names
 
 
-def _parse_ollama_action(
-    content: str, *, tool_names: set[str]
-) -> dict[str, Any]:
+def _parse_ollama_action(content: str) -> dict[str, Any]:
     try:
         action = json.loads(content)
     except json.JSONDecodeError as exc:
         raise OllamaError("Ollama returned an invalid JSON action") from exc
     if not isinstance(action, dict):
         raise OllamaError("Ollama action must be a JSON object")
-    if not tool_names:
-        if set(action) != {"answer"}:
-            raise OllamaError("Ollama final response must contain only answer")
-        answer = action["answer"]
-        if not isinstance(answer, str) or not answer.strip():
-            raise OllamaError("Ollama final answer must be non-empty text")
-        return {
-            "action": "final",
-            "tool_name": "",
-            "arguments": {},
-            "answer": answer,
-        }
-    expected_keys = {"action", "tool_name", "arguments", "answer"}
+    expected_keys = {"action", "tool_name", "arguments"}
     if set(action) != expected_keys:
         raise OllamaError("Ollama action has unexpected or missing fields")
     action_type = action["action"]
     tool_name = action["tool_name"]
     arguments = action["arguments"]
-    answer = action["answer"]
     if action_type not in {"tool", "final"}:
         raise OllamaError(f"Ollama returned unknown action: {action_type}")
     if not isinstance(tool_name, str) or not isinstance(arguments, dict):
         raise OllamaError("Ollama action tool_name/arguments have invalid types")
-    if not isinstance(answer, str):
-        raise OllamaError("Ollama action answer must be text")
     if action_type == "tool":
-        if not tool_name or answer:
+        if not tool_name:
             raise OllamaError("Ollama tool action fields are inconsistent")
-    elif tool_name or arguments or not answer.strip():
+    elif tool_name or arguments:
         raise OllamaError("Ollama final action fields are inconsistent")
     return action
 

@@ -16,6 +16,9 @@ ACTION_FOLLOWUP_PROMPT = (
     "Your previous turn contained thinking but no repository action. "
     "Return the required JSON action now."
 )
+FINAL_FOLLOWUP_PROMPT = (
+    "Now provide the complete final answer as plain text. Do not wrap it in JSON."
+)
 
 
 @dataclass(frozen=True)
@@ -51,6 +54,7 @@ def run_agent(
     for iteration in range(max_tool_iterations + 1):
         available_tools = tools.schemas if iteration < max_tool_iterations else None
         followup_count = 0
+        thinking_followup_count = 0
         while True:
             try:
                 response = client.create_response(
@@ -100,20 +104,31 @@ def run_agent(
                 output_tokens += response.output_tokens
             if not response.requires_followup:
                 break
-            if followup_count >= ACTION_FOLLOWUP_LIMIT:
-                raise RuntimeError(
-                    "Model returned thinking without a JSON action after the "
-                    "allowed follow-up"
+            reason = response.followup_reason
+            if reason == "final_signal":
+                available_tools = None
+                followup_prompt = FINAL_FOLLOWUP_PROMPT
+            else:
+                if thinking_followup_count >= ACTION_FOLLOWUP_LIMIT:
+                    raise RuntimeError(
+                        "Model returned thinking without a visible response after "
+                        "the allowed follow-up"
+                    )
+                thinking_followup_count += 1
+                followup_prompt = (
+                    ACTION_FOLLOWUP_PROMPT
+                    if available_tools
+                    else FINAL_FOLLOWUP_PROMPT
                 )
             input_items.extend(response.continuation_items or [])
-            input_items.append({"role": "user", "content": ACTION_FOLLOWUP_PROMPT})
+            input_items.append({"role": "user", "content": followup_prompt})
             followup_count += 1
             event_sink(
                 "model_followup",
                 {
                     "iteration": iteration,
                     "followup_count": followup_count,
-                    "reason": "thinking_without_action",
+                    "reason": reason,
                 },
             )
 
