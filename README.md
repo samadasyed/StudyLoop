@@ -158,6 +158,11 @@ uv run python -m src.diagnostics.context_capacity
 The measurement and decision rule are recorded in
 [`docs/COMPUTE_CONSTRAINTS.md`](docs/COMPUTE_CONSTRAINTS.md).
 
+The completed one-question paired Base pilot, including its negative score and
+compute observations, is recorded in
+[`docs/PILOT_RESULTS.md`](docs/PILOT_RESULTS.md). It is an engineering result,
+not a benchmark conclusion.
+
 Run the first milestone:
 
 ```bash
