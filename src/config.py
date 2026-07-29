@@ -37,7 +37,7 @@ class RunSettings:
     study_thinking: bool = False
     ollama_base_url: str = DEFAULT_OLLAMA_BASE_URL
     ollama_model_digest: str | None = DEFAULT_OLLAMA_MODEL_DIGEST
-    ollama_timeout_seconds: float = 300.0
+    ollama_timeout_seconds: float = 900.0
     ollama_temperature: float = 0.0
     ollama_seed: int = 42
     ollama_context_length: int = 32_768
@@ -222,7 +222,7 @@ def from_environment(
             "OLLAMA_MODEL_DIGEST", DEFAULT_OLLAMA_MODEL_DIGEST
         ),
         ollama_timeout_seconds=_env_float(
-            "STUDYLOOP_OLLAMA_TIMEOUT_SECONDS", 300.0
+            "STUDYLOOP_OLLAMA_TIMEOUT_SECONDS", 900.0
         ),
         ollama_temperature=_env_float(
             "STUDYLOOP_OLLAMA_TEMPERATURE", 0.0

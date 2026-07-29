@@ -127,9 +127,15 @@ The primary experiment uses:
 ```text
 num_ctx: 32768
 num_predict: 2048
+per-request timeout: 900 seconds
 maximum tool output: 4000 characters per call
 parallel inference requests: 1
 ```
+
+The 900-second timeout was frozen after the first corrected live engineering
+run. Five retrieval turns completed, but a code-heavy final generation exceeded
+the former 300-second client timeout even though the SSH tunnel remained
+healthy. The failed trajectory is retained and excluded from benchmark scoring.
 
 This configuration must remain fixed across Base, Cheatsheet, StudyLoop,
 evaluation thinking off/on, and every evaluation tool budget.

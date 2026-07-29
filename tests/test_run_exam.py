@@ -145,6 +145,12 @@ class RunExamTest(TestCase):
                 first_event["payload"]["question"],
                 "How do I call the sample answer function?",
             )
+            self.assertEqual(
+                first_event["payload"]["metadata"]["answerer_settings"][
+                    "timeout_seconds"
+                ],
+                900.0,
+            )
             with (output_root / "scores.csv").open(newline="") as handle:
                 rows = list(csv.DictReader(handle))
             self.assertEqual(len(rows), 1)

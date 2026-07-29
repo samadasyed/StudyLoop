@@ -100,6 +100,9 @@ excluded from benchmark scoring.
 The structured protocol avoids silently reconstructing tool calls from token
 logs and is fixed across study methods, thinking modes, and tool budgets. It
 does not expose additional repository information or any grader-only data.
+Ollama requests use a fixed 900-second timeout; this accommodates the measured
+local generation rate and is an execution safeguard rather than extra model
+compute.
 
 ## Fixed grader
 

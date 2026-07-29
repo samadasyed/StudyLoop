@@ -477,7 +477,15 @@ def _request_json(
     except urllib.error.HTTPError as exc:
         body = exc.read().decode("utf-8", errors="replace")
         raise OllamaError(f"Ollama HTTP {exc.code}: {body}") from exc
-    except (urllib.error.URLError, TimeoutError, socket.timeout) as exc:
+    except (TimeoutError, socket.timeout) as exc:
+        raise OllamaError(
+            f"Ollama request timed out after {timeout_seconds:g} seconds: {url}"
+        ) from exc
+    except urllib.error.URLError as exc:
+        if isinstance(exc.reason, (TimeoutError, socket.timeout)):
+            raise OllamaError(
+                f"Ollama request timed out after {timeout_seconds:g} seconds: {url}"
+            ) from exc
         raise OllamaError(
             f"Cannot reach Ollama at {url}. Confirm the SSH tunnel is running."
         ) from exc

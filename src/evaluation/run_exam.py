@@ -75,6 +75,7 @@ def execute(
             "answerer_settings": {
                 "model_digest": settings.ollama_model_digest,
                 "base_url": settings.ollama_base_url,
+                "timeout_seconds": settings.ollama_timeout_seconds,
                 "temperature": settings.ollama_temperature,
                 "seed": settings.ollama_seed,
                 "context_length": settings.ollama_context_length,
