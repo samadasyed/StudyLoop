@@ -1,0 +1,166 @@
+from __future__ import annotations
+
+import json
+from unittest import TestCase
+
+from src.agents.client import OllamaChatClient, OllamaError
+
+
+MODEL = "gemma4:12b-it-qat"
+DIGEST = "digest-123"
+
+
+class FakeRequester:
+    def __init__(self, responses: list[dict]) -> None:
+        self.responses = iter(responses)
+        self.calls: list[tuple[str, str, dict | None, float]] = []
+
+    def __call__(
+        self, method: str, url: str, payload: dict | None, timeout: float
+    ) -> dict:
+        self.calls.append((method, url, payload, timeout))
+        return next(self.responses)
+
+
+def client(requester: FakeRequester, *, thinking: bool = False) -> OllamaChatClient:
+    return OllamaChatClient(
+        model=MODEL,
+        base_url="http://127.0.0.1:11435",
+        timeout_seconds=30,
+        temperature=0,
+        seed=42,
+        context_length=32_768,
+        max_output_tokens=1_024,
+        thinking=thinking,
+        requester=requester,
+    )
+
+
+class OllamaChatClientTest(TestCase):
+    def test_health_check_pins_digest_and_capabilities(self) -> None:
+        requester = FakeRequester(
+            [
+                {"version": "0.32.5"},
+                {
+                    "models": [
+                        {
+                            "name": MODEL,
+                            "digest": DIGEST,
+                            "details": {"parameter_size": "11.9B"},
+                        }
+                    ]
+                },
+                {"capabilities": ["completion", "tools", "thinking"]},
+            ]
+        )
+        health = client(requester, thinking=True).health_check(
+            expected_digest=DIGEST
+        )
+        self.assertEqual(health["digest"], DIGEST)
+        self.assertIn("thinking", health["capabilities"])
+        self.assertEqual([call[0] for call in requester.calls], ["GET", "GET", "POST"])
+
+    def test_health_check_rejects_wrong_digest(self) -> None:
+        requester = FakeRequester(
+            [
+                {"version": "0.32.5"},
+                {"models": [{"name": MODEL, "digest": "wrong"}]},
+                {"capabilities": ["tools"]},
+            ]
+        )
+        with self.assertRaisesRegex(OllamaError, "digest mismatch"):
+            client(requester).health_check(expected_digest=DIGEST)
+
+    def test_tool_loop_uses_native_ollama_messages(self) -> None:
+        requester = FakeRequester(
+            [
+                {
+                    "message": {
+                        "role": "assistant",
+                        "content": "",
+                        "thinking": "I should inspect the source.",
+                        "tool_calls": [
+                            {
+                                "function": {
+                                    "name": "read_file",
+                                    "arguments": {
+                                        "path": "sample.py",
+                                        "start_line": 1,
+                                        "end_line": 3,
+                                    },
+                                }
+                            }
+                        ],
+                    },
+                    "prompt_eval_count": 100,
+                    "eval_count": 20,
+                    "done": True,
+                },
+                {
+                    "message": {
+                        "role": "assistant",
+                        "content": "The function returns 42.",
+                    },
+                    "prompt_eval_count": 180,
+                    "eval_count": 12,
+                    "done": True,
+                },
+            ]
+        )
+        ollama = client(requester, thinking=True)
+        tools = [
+            {
+                "type": "function",
+                "name": "read_file",
+                "description": "Read a source file.",
+                "strict": True,
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "path": {"type": "string"},
+                        "start_line": {"type": ["integer", "null"]},
+                        "end_line": {"type": ["integer", "null"]},
+                    },
+                    "required": ["path", "start_line", "end_line"],
+                    "additionalProperties": False,
+                },
+            }
+        ]
+        first = ollama.create_response(
+            instructions="Use source.",
+            input_items=[{"role": "user", "content": "What does it return?"}],
+            tools=tools,
+        )
+        call = first.output_items[0]
+        self.assertEqual(call["name"], "read_file")
+        self.assertEqual(first.thinking_text, "I should inspect the source.")
+        first_payload = requester.calls[0][2]
+        assert first_payload is not None
+        self.assertTrue(first_payload["think"])
+        self.assertEqual(first_payload["options"]["num_ctx"], 32_768)
+        self.assertEqual(
+            first_payload["tools"][0]["function"]["name"], "read_file"
+        )
+
+        second = ollama.create_response(
+            instructions="Use source.",
+            input_items=[
+                {"role": "user", "content": "What does it return?"},
+                *(first.continuation_items or []),
+                {
+                    "type": "function_call_output",
+                    "call_id": call["call_id"],
+                    "output": json.dumps({"content": "return 42"}),
+                },
+            ],
+        )
+        self.assertEqual(second.output_text, "The function returns 42.")
+        second_payload = requester.calls[1][2]
+        assert second_payload is not None
+        self.assertEqual(
+            [message["role"] for message in second_payload["messages"]],
+            ["system", "user", "assistant", "tool"],
+        )
+        self.assertEqual(
+            second_payload["messages"][-1]["tool_name"], "read_file"
+        )

@@ -1,0 +1,128 @@
+# StudyLoop experiment protocol
+
+Status: pre-registered implementation design; only the one-question Base
+engineering milestone is currently implemented.
+
+## Research question
+
+Does active self-testing and revision produce a more useful fixed codebase study
+artifact than a one-pass cheatsheet, particularly at low evaluation-time
+compute?
+
+## Model roles
+
+The two model providers have deliberately non-overlapping roles:
+
+- `gemma4:12b-it-qat`, served privately through Ollama, performs all repository
+  studying and all evaluation-question answering.
+- `gpt-5.6-sol`, called through the OpenAI Responses API, grades completed final
+  answers against the StudyBench gold answer, rubric, and evidence.
+
+GPT-5.6 Sol never generates a guide or answers an evaluation question. Gemma
+never receives gold answers, rubrics, or benchmark evidence and never grades
+itself. The grader receives no study-condition label and no Gemma thinking trace.
+
+## Primary factors
+
+| Factor | Levels |
+| --- | --- |
+| Study method | Base, Cheatsheet, StudyLoop |
+| Evaluation thinking | Off, On |
+| Evaluation tool budget | Direct, Search-5, Search-20 |
+
+The full design contains 18 cells and 30 paired StudyBench questions:
+
+```text
+3 study methods x 2 evaluation-thinking modes x 3 budgets x 30 questions
+= 540 evaluation trajectories
+```
+
+`evaluation_thinking` is an independent field in run data rather than part of
+the study-method name. This supports estimates of the study-method main effect,
+the thinking main effect, and their interaction.
+
+## Fixed guide-generation policy
+
+The primary experiment fixes `study_thinking=false`.
+
+Cheatsheet produces one guide and StudyLoop produces one guide. Each guide is
+frozen and hashed before evaluation, then reused for both evaluation-thinking
+modes, every tool budget, and every question in its study condition.
+
+Varying thinking during both guide generation and evaluation would confound two
+causal mechanisms. Study-time thinking is therefore reserved for a later
+ablation:
+
+```text
+study method: Cheatsheet / StudyLoop
+study thinking: Off / On
+evaluation thinking: fixed
+```
+
+## Evaluation-time compute
+
+Evaluation thinking changes generated compute, so equal tool-call budgets do not
+imply equal total compute. Primary plots must include actual generated tokens,
+not only nominal Direct/Search-5/Search-20 labels.
+
+For every answer trajectory, record:
+
+- cumulative prompt tokens processed across model calls;
+- maximum prompt tokens in any single call;
+- generated tokens, including thinking tokens as reported by Ollama;
+- whether thinking was enabled;
+- thinking character count and the private raw thinking trace;
+- tool calls, files read, runtime, model digest, context size, and generation
+  settings.
+
+Only the final answer is sent to the grader or used for scoring.
+
+The local context-capacity diagnostic selected and freezes a 32,768-token
+Ollama context. This is a hardware-constrained operating point, not Gemma's
+architectural maximum.
+
+## Fixed grader
+
+The judge configuration is:
+
+- provider: OpenAI;
+- model: `gpt-5.6-sol`;
+- endpoint: Responses API;
+- reasoning effort: `high`;
+- maximum combined reasoning/output tokens: 8,192;
+- output contract: strict Structured Outputs JSON schema;
+- response storage: disabled;
+- truncation: disabled.
+
+The harness validates that every expected rubric claim appears exactly once,
+rejects unknown or duplicate claims, and computes scores locally:
+
+- lenient score: sum of satisfied rubric weights;
+- strict score: lenient score only when every core claim is satisfied, otherwise
+  zero.
+
+Before a paid full run, the five-question engineering pilot should receive a
+small human audit for judge agreement. Grader changes must then be frozen before
+the full experiment and must not be optimized to favor a study condition.
+
+## Data separation
+
+Study stage may access only the pinned DSPy repository and root-confined
+`glob`, `grep`, and `read_file` tools.
+
+Evaluation answering may access one question, the same repository tools, and
+the already-frozen guide when the condition has one.
+
+Only grading may access the candidate answer, gold answer, rubric, and evidence.
+Condition labels, guide-generation traces, and answerer thinking are excluded
+from the grader payload.
+
+## Analysis
+
+Questions are the paired sampling unit. Report both lenient and strict scores,
+bootstrap confidence intervals over questions, score versus generated compute,
+runtime, retrieval behavior, and failure modes. Preserve failed trajectories and
+negative results.
+
+Compute constraints and the context-capacity decision are documented separately
+in [COMPUTE_CONSTRAINTS.md](COMPUTE_CONSTRAINTS.md).

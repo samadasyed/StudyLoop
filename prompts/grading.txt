@@ -1,0 +1,14 @@
+prompt_name: grading
+version: 0.2.0
+
+Grade the candidate answer only against the supplied weighted rubric claims.
+For every claim, decide whether the candidate answer satisfies it. Use the gold
+answer and source evidence to interpret the claim, not as additional requirements.
+
+- Be consistent across candidates.
+- Do not reward verbosity by itself.
+- Do not add, remove, merge, or rename claims.
+- Give a brief evidence-based reason for each decision.
+- Return exactly one grade matching the supplied JSON schema.
+- Judge only the candidate's final answer. You will not receive the answering
+  model's private thinking or study-condition label.
