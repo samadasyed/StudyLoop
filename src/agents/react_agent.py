@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Callable
 
-from src.agents.client import ModelClient
+from src.agents.client import ModelClient, OllamaResponseError
 from src.agents.tools import RepositoryToolError, RepositoryTools
 from src.models import ToolCallRecord
 
@@ -45,11 +45,22 @@ def run_agent(
 
     for iteration in range(max_tool_iterations + 1):
         available_tools = tools.schemas if iteration < max_tool_iterations else None
-        response = client.create_response(
-            instructions=instructions,
-            input_items=input_items,
-            tools=available_tools,
-        )
+        try:
+            response = client.create_response(
+                instructions=instructions,
+                input_items=input_items,
+                tools=available_tools,
+            )
+        except OllamaResponseError as exc:
+            event_sink(
+                "model_response",
+                {
+                    "iteration": iteration,
+                    "raw": exc.raw,
+                    "parse_error": str(exc),
+                },
+            )
+            raise
         event_sink(
             "model_response",
             {"iteration": iteration, "raw": response.raw},

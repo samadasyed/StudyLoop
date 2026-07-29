@@ -114,6 +114,14 @@ class OllamaError(RuntimeError):
     """Raised when the private Ollama dependency is unavailable or invalid."""
 
 
+class OllamaResponseError(OllamaError):
+    """Raised after retaining a malformed Ollama response for trajectory logging."""
+
+    def __init__(self, message: str, *, raw: dict[str, Any]) -> None:
+        super().__init__(message)
+        self.raw = raw
+
+
 JsonRequester = Callable[
     [str, str, dict[str, Any] | None, float], dict[str, Any]
 ]
@@ -247,38 +255,46 @@ class OllamaChatClient:
             payload,
             self.timeout_seconds,
         )
-        message = raw.get("message")
-        if not isinstance(message, dict):
-            raise OllamaError("Ollama chat response lacks an assistant message")
-        content = message.get("content", "")
-        thinking = message.get("thinking", "")
-        if not isinstance(content, str) or not isinstance(thinking, str):
-            raise OllamaError("Ollama assistant content/thinking must be text")
-        action = _parse_ollama_action(content)
+        try:
+            message = raw.get("message")
+            if not isinstance(message, dict):
+                raise OllamaError("Ollama chat response lacks an assistant message")
+            content = message.get("content", "")
+            thinking = message.get("thinking", "")
+            if not isinstance(content, str) or not isinstance(thinking, str):
+                raise OllamaError("Ollama assistant content/thinking must be text")
+            action = _parse_ollama_action(content, tool_names=tool_names)
+        except OllamaError as exc:
+            raise OllamaResponseError(str(exc), raw=raw) from exc
         output_items: list[dict[str, Any]] = []
         call_ids: list[str] = []
         call_names: list[str] = []
-        if action["action"] == "tool":
-            name = action["tool_name"]
-            arguments = action["arguments"]
-            if name not in tool_names:
-                raise OllamaError(f"Ollama requested unavailable tool: {name}")
-            if not isinstance(arguments, dict):
-                raise OllamaError(f"Ollama tool {name} arguments must be an object")
-            call_id = f"ollama-{uuid.uuid4().hex}"
-            call_ids.append(call_id)
-            call_names.append(name)
-            output_items.append(
-                {
-                    "type": "function_call",
-                    "call_id": call_id,
-                    "name": name,
-                    "arguments": json.dumps(arguments, ensure_ascii=False),
-                }
-            )
-            output_text = ""
-        else:
-            output_text = action["answer"]
+        try:
+            if action["action"] == "tool":
+                name = action["tool_name"]
+                arguments = action["arguments"]
+                if name not in tool_names:
+                    raise OllamaError(f"Ollama requested unavailable tool: {name}")
+                if not isinstance(arguments, dict):
+                    raise OllamaError(
+                        f"Ollama tool {name} arguments must be an object"
+                    )
+                call_id = f"ollama-{uuid.uuid4().hex}"
+                call_ids.append(call_id)
+                call_names.append(name)
+                output_items.append(
+                    {
+                        "type": "function_call",
+                        "call_id": call_id,
+                        "name": name,
+                        "arguments": json.dumps(arguments, ensure_ascii=False),
+                    }
+                )
+                output_text = ""
+            else:
+                output_text = action["answer"]
+        except OllamaError as exc:
+            raise OllamaResponseError(str(exc), raw=raw) from exc
         continuation = {
             "type": "ollama_message",
             "message": {"role": "assistant", "content": content},
@@ -391,40 +407,64 @@ def _ollama_action_protocol(
             "The available repository tool schemas are:\n"
             f"{json.dumps(tool_definitions, ensure_ascii=False)}"
         )
+        protocol = (
+            "\n\nRepository action protocol:\n"
+            f"{availability}\n"
+            "Return exactly one JSON object with the keys action, tool_name, "
+            "arguments, and answer. Use action \"tool\" to request one tool or "
+            "action \"final\" to answer the question. For a tool action, set "
+            "answer to an empty string. For a final action, set tool_name to an "
+            "empty string and arguments to an empty object."
+        )
+        schema = {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": action_values},
+                "tool_name": {"type": "string", "enum": name_values},
+                "arguments": {"type": "object"},
+                "answer": {"type": "string"},
+            },
+            "required": ["action", "tool_name", "arguments", "answer"],
+            "additionalProperties": False,
+        }
     else:
-        action_values = ["final"]
-        name_values = [""]
         availability = "No repository tools are available on this turn."
-    protocol = (
-        "\n\nRepository action protocol:\n"
-        f"{availability}\n"
-        "Return exactly one JSON object with the keys action, tool_name, "
-        "arguments, and answer. Use action \"tool\" to request one tool or "
-        "action \"final\" to answer the question. For a tool action, set answer "
-        "to an empty string. For a final action, set tool_name to an empty "
-        "string and arguments to an empty object."
-    )
-    schema = {
-        "type": "object",
-        "properties": {
-            "action": {"type": "string", "enum": action_values},
-            "tool_name": {"type": "string", "enum": name_values},
-            "arguments": {"type": "object"},
-            "answer": {"type": "string"},
-        },
-        "required": ["action", "tool_name", "arguments", "answer"],
-        "additionalProperties": False,
-    }
+        protocol = (
+            "\n\nFinal-answer protocol:\n"
+            f"{availability}\n"
+            "Return exactly one JSON object with the single key answer. Put the "
+            "complete, non-empty final answer in that field."
+        )
+        schema = {
+            "type": "object",
+            "properties": {"answer": {"type": "string", "minLength": 1}},
+            "required": ["answer"],
+            "additionalProperties": False,
+        }
     return instructions + protocol, schema, tool_names
 
 
-def _parse_ollama_action(content: str) -> dict[str, Any]:
+def _parse_ollama_action(
+    content: str, *, tool_names: set[str]
+) -> dict[str, Any]:
     try:
         action = json.loads(content)
     except json.JSONDecodeError as exc:
         raise OllamaError("Ollama returned an invalid JSON action") from exc
     if not isinstance(action, dict):
         raise OllamaError("Ollama action must be a JSON object")
+    if not tool_names:
+        if set(action) != {"answer"}:
+            raise OllamaError("Ollama final response must contain only answer")
+        answer = action["answer"]
+        if not isinstance(answer, str) or not answer.strip():
+            raise OllamaError("Ollama final answer must be non-empty text")
+        return {
+            "action": "final",
+            "tool_name": "",
+            "arguments": {},
+            "answer": answer,
+        }
     expected_keys = {"action", "tool_name", "arguments", "answer"}
     if set(action) != expected_keys:
         raise OllamaError("Ollama action has unexpected or missing fields")

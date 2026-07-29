@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from src.agents.client import ModelResponse
+from src.agents.client import ModelResponse, OllamaResponseError
 from src.config import RunSettings
 from src.evaluation.run_exam import execute
 
@@ -23,6 +23,16 @@ class FakeClient:
     def create_response(self, **kwargs) -> ModelResponse:
         self.calls.append(kwargs)
         return next(self._responses)
+
+
+class RawFailureClient:
+    model = "fake-answer-model"
+
+    def create_response(self, **kwargs) -> ModelResponse:
+        raise OllamaResponseError(
+            "invalid local response",
+            raw={"message": {"role": "assistant", "content": "{}"}},
+        )
 
 
 def response(
@@ -258,3 +268,35 @@ class RunExamTest(TestCase):
                 for line in logs[0].read_text(encoding="utf-8").splitlines()
             ]
             self.assertEqual(events[-1], "run_failed")
+
+    def test_parse_failure_logs_raw_response_before_failure(self) -> None:
+        grader_client = FakeClient("unused-grader", [])
+        with TemporaryDirectory() as directory:
+            output_root = Path(directory) / "results"
+            settings = RunSettings(
+                dataset_path=FIXTURES / "studybench.jsonl",
+                repository_path=FIXTURES / "repo",
+                output_root=output_root,
+                model=RawFailureClient.model,
+                grader_model=grader_client.model,
+                expected_repository_commit=None,
+                expected_dataset_revision=None,
+            )
+            with self.assertRaises(OllamaResponseError):
+                execute(
+                    settings,
+                    answer_client=RawFailureClient(),
+                    grader_client=grader_client,
+                )
+            log = next((output_root / "raw").glob("*.jsonl"))
+            rows = [
+                json.loads(line)
+                for line in log.read_text(encoding="utf-8").splitlines()
+            ]
+            self.assertEqual(
+                [row["event"] for row in rows[-2:]],
+                ["model_response", "run_failed"],
+            )
+            self.assertEqual(
+                rows[-2]["payload"]["raw"]["message"]["content"], "{}"
+            )

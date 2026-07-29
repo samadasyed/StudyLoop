@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from unittest import TestCase
 
-from src.agents.client import OllamaChatClient, OllamaError
+from src.agents.client import OllamaChatClient, OllamaError, OllamaResponseError
 
 
 MODEL = "gemma4:12b-it-qat"
@@ -100,9 +100,6 @@ class OllamaChatClientTest(TestCase):
                         "role": "assistant",
                         "content": json.dumps(
                             {
-                                "action": "final",
-                                "tool_name": "",
-                                "arguments": {},
                                 "answer": "The function returns 42.",
                             }
                         ),
@@ -175,7 +172,7 @@ class OllamaChatClientTest(TestCase):
             tool_result["tool_result"]["name"], "read_file"
         )
         self.assertEqual(
-            second_payload["format"]["properties"]["action"]["enum"], ["final"]
+            list(second_payload["format"]["properties"]), ["answer"]
         )
 
     def test_rejects_unavailable_structured_tool_action(self) -> None:
@@ -199,6 +196,30 @@ class OllamaChatClientTest(TestCase):
         )
         with self.assertRaisesRegex(OllamaError, "unavailable tool"):
             client(requester).create_response(
+                instructions="Use source.",
+                input_items=[{"role": "user", "content": "What does it return?"}],
+                tools=[
+                    {
+                        "type": "function",
+                        "name": "glob",
+                        "description": "List files.",
+                        "parameters": {"type": "object"},
+                    }
+                ],
+            )
+
+    def test_malformed_action_retains_raw_response(self) -> None:
+        raw = {
+            "message": {
+                "role": "assistant",
+                "content": json.dumps({"answer": ""}),
+            },
+            "done": True,
+        }
+        requester = FakeRequester([raw])
+        with self.assertRaises(OllamaResponseError) as raised:
+            client(requester).create_response(
                 instructions="Answer directly.",
                 input_items=[{"role": "user", "content": "What does it return?"}],
             )
+        self.assertEqual(raised.exception.raw, raw)
