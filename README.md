@@ -142,6 +142,12 @@ The harness pins the Ollama model digest and the grader model
 Keep the API key in your shell or secret manager; never paste it into repository
 configuration or chat.
 
+Gemma requests repository tools through a schema-constrained JSON action
+protocol. This works around an Ollama 0.32.5 parser failure observed with
+argument-bearing Gemma 4 tool calls and is held constant across all conditions.
+The rationale is recorded in
+[`docs/EXPERIMENT_PROTOCOL.md`](docs/EXPERIMENT_PROTOCOL.md).
+
 The selected 32K context was measured without loading StudyBench data. Reproduce
 the 16K/32K diagnostic with:
 

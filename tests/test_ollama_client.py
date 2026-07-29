@@ -71,26 +71,25 @@ class OllamaChatClientTest(TestCase):
         with self.assertRaisesRegex(OllamaError, "digest mismatch"):
             client(requester).health_check(expected_digest=DIGEST)
 
-    def test_tool_loop_uses_native_ollama_messages(self) -> None:
+    def test_tool_loop_uses_structured_json_actions(self) -> None:
         requester = FakeRequester(
             [
                 {
                     "message": {
                         "role": "assistant",
-                        "content": "",
-                        "thinking": "I should inspect the source.",
-                        "tool_calls": [
+                        "content": json.dumps(
                             {
-                                "function": {
-                                    "name": "read_file",
-                                    "arguments": {
-                                        "path": "sample.py",
-                                        "start_line": 1,
-                                        "end_line": 3,
-                                    },
-                                }
+                                "action": "tool",
+                                "tool_name": "read_file",
+                                "arguments": {
+                                    "path": "sample.py",
+                                    "start_line": 1,
+                                    "end_line": 3,
+                                },
+                                "answer": "",
                             }
-                        ],
+                        ),
+                        "thinking": "I should inspect the source.",
                     },
                     "prompt_eval_count": 100,
                     "eval_count": 20,
@@ -99,7 +98,14 @@ class OllamaChatClientTest(TestCase):
                 {
                     "message": {
                         "role": "assistant",
-                        "content": "The function returns 42.",
+                        "content": json.dumps(
+                            {
+                                "action": "final",
+                                "tool_name": "",
+                                "arguments": {},
+                                "answer": "The function returns 42.",
+                            }
+                        ),
                     },
                     "prompt_eval_count": 180,
                     "eval_count": 12,
@@ -138,9 +144,12 @@ class OllamaChatClientTest(TestCase):
         assert first_payload is not None
         self.assertTrue(first_payload["think"])
         self.assertEqual(first_payload["options"]["num_ctx"], 32_768)
+        self.assertNotIn("tools", first_payload)
         self.assertEqual(
-            first_payload["tools"][0]["function"]["name"], "read_file"
+            first_payload["format"]["properties"]["tool_name"]["enum"],
+            ["", "read_file"],
         )
+        self.assertIn("read_file", first_payload["messages"][0]["content"])
 
         second = ollama.create_response(
             instructions="Use source.",
@@ -159,8 +168,37 @@ class OllamaChatClientTest(TestCase):
         assert second_payload is not None
         self.assertEqual(
             [message["role"] for message in second_payload["messages"]],
-            ["system", "user", "assistant", "tool"],
+            ["system", "user", "assistant", "user"],
+        )
+        tool_result = json.loads(second_payload["messages"][-1]["content"])
+        self.assertEqual(
+            tool_result["tool_result"]["name"], "read_file"
         )
         self.assertEqual(
-            second_payload["messages"][-1]["tool_name"], "read_file"
+            second_payload["format"]["properties"]["action"]["enum"], ["final"]
         )
+
+    def test_rejects_unavailable_structured_tool_action(self) -> None:
+        requester = FakeRequester(
+            [
+                {
+                    "message": {
+                        "role": "assistant",
+                        "content": json.dumps(
+                            {
+                                "action": "tool",
+                                "tool_name": "read_file",
+                                "arguments": {"path": "sample.py"},
+                                "answer": "",
+                            }
+                        ),
+                    },
+                    "done": True,
+                }
+            ]
+        )
+        with self.assertRaisesRegex(OllamaError, "unavailable tool"):
+            client(requester).create_response(
+                instructions="Answer directly.",
+                input_items=[{"role": "user", "content": "What does it return?"}],
+            )

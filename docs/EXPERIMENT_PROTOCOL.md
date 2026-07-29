@@ -81,6 +81,26 @@ The local context-capacity diagnostic selected and freezes a 32,768-token
 Ollama context. This is a hardware-constrained operating point, not Gemma's
 architectural maximum.
 
+## Gemma repository-action protocol
+
+Every Gemma condition uses the same structured JSON action protocol over
+Ollama's native chat endpoint. On each turn Gemma returns one schema-constrained
+object that either requests one of `glob`, `grep`, or `read_file`, or contains
+the final answer. Tool results are returned to Gemma as JSON conversation
+messages. Thinking, when enabled, remains in Ollama's separate `thinking` field.
+
+This compatibility layer was frozen after the first live engineering attempt.
+In that attempt, Gemma emitted an argument-bearing `glob` control sequence, but
+Ollama 0.32.5 returned an empty assistant message instead of a parsed
+`tool_calls` object. A token-level diagnostic confirmed that the model had
+attempted the call. The same question produced a valid argument-bearing action
+under Ollama's JSON-schema output mode. The failed trajectory is retained but
+excluded from benchmark scoring.
+
+The structured protocol avoids silently reconstructing tool calls from token
+logs and is fixed across study methods, thinking modes, and tool budgets. It
+does not expose additional repository information or any grader-only data.
+
 ## Fixed grader
 
 The judge configuration is:

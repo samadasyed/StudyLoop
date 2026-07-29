@@ -144,6 +144,12 @@ The same cap applies to every experimental cell. The evaluation prompt tells
 Gemma to make focused searches, request narrow line ranges, and call at most one
 tool per response. Tool errors and truncation remain visible in the trajectory.
 
+Repository actions use a schema-constrained JSON conversation protocol rather
+than Ollama's parsed `tool_calls` field. This adds the fixed tool schemas and
+small JSON envelopes to Gemma's prompt context. The overhead is applied
+identically to every experimental cell and is included in recorded prompt-token
+counts.
+
 With a 32K allocation, the 4,000-character cap is intended to leave room for a
 Search-20 conversation, the frozen guide, tool schemas, and final answer. The
 harness records:
