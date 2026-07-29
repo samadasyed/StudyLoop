@@ -42,6 +42,8 @@ def response(
     input_tokens: int = 10,
     output_tokens: int = 5,
     thinking: str = "",
+    continuation_items: list[dict] | None = None,
+    requires_followup: bool = False,
 ) -> ModelResponse:
     items = outputs or []
     return ModelResponse(
@@ -50,7 +52,9 @@ def response(
         raw={"output": items, "output_text": text},
         input_tokens=input_tokens,
         output_tokens=output_tokens,
+        continuation_items=continuation_items,
         thinking_text=thinking,
+        requires_followup=requires_followup,
     )
 
 
@@ -177,8 +181,25 @@ class RunExamTest(TestCase):
             "fake-answer-model",
             [
                 response(
-                    text="Call `answer()`; it returns 42.",
                     thinking="private Gemma reasoning",
+                    continuation_items=[
+                        {
+                            "type": "ollama_message",
+                            "message": {
+                                "role": "assistant",
+                                "content": "",
+                                "thinking": "private Gemma reasoning",
+                            },
+                            "call_ids": [],
+                            "call_names": [],
+                            "tool_protocol": "json_action",
+                        }
+                    ],
+                    requires_followup=True,
+                ),
+                response(
+                    text="Call `answer()`; it returns 42.",
+                    thinking="short follow-up reasoning",
                 )
             ],
         )
@@ -226,7 +247,8 @@ class RunExamTest(TestCase):
             self.assertIn("-base-think-", record.run_id)
             self.assertEqual(
                 record.metadata["answerer_thinking_output_chars"],
-                len("private Gemma reasoning"),
+                len("private Gemma reasoning")
+                + len("short follow-up reasoning"),
             )
             trajectory = output_root / "raw" / f"{record.run_id}.jsonl"
             events = [
@@ -234,6 +256,12 @@ class RunExamTest(TestCase):
                 for line in trajectory.read_text(encoding="utf-8").splitlines()
             ]
             self.assertIn("model_thinking", [event["event"] for event in events])
+            self.assertIn("model_followup", [event["event"] for event in events])
+            self.assertEqual(len(answer_client.calls), 2)
+            self.assertIn(
+                "Return the required JSON action",
+                answer_client.calls[1]["input_items"][-1]["content"],
+            )
             grader_payload = grader_client.calls[0]["input_items"][0]["content"]
             self.assertNotIn("private Gemma reasoning", grader_payload)
             self.assertNotIn("evaluation_thinking", grader_payload)

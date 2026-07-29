@@ -11,6 +11,11 @@ from src.models import ToolCallRecord
 
 
 EventSink = Callable[[str, dict[str, Any]], None]
+ACTION_FOLLOWUP_LIMIT = 1
+ACTION_FOLLOWUP_PROMPT = (
+    "Your previous turn contained thinking but no repository action. "
+    "Return the required JSON action now."
+)
 
 
 @dataclass(frozen=True)
@@ -45,44 +50,72 @@ def run_agent(
 
     for iteration in range(max_tool_iterations + 1):
         available_tools = tools.schemas if iteration < max_tool_iterations else None
-        try:
-            response = client.create_response(
-                instructions=instructions,
-                input_items=input_items,
-                tools=available_tools,
-            )
-        except OllamaResponseError as exc:
+        followup_count = 0
+        while True:
+            try:
+                response = client.create_response(
+                    instructions=instructions,
+                    input_items=input_items,
+                    tools=available_tools,
+                )
+            except OllamaResponseError as exc:
+                event_sink(
+                    "model_response",
+                    {
+                        "iteration": iteration,
+                        "raw": exc.raw,
+                        "parse_error": str(exc),
+                    },
+                )
+                raise
             event_sink(
                 "model_response",
                 {
                     "iteration": iteration,
-                    "raw": exc.raw,
-                    "parse_error": str(exc),
+                    "followup_count": followup_count,
+                    "raw": response.raw,
                 },
             )
-            raise
-        event_sink(
-            "model_response",
-            {"iteration": iteration, "raw": response.raw},
-        )
-        if response.thinking_text:
-            thinking_output_chars += len(response.thinking_text)
+            if response.thinking_text:
+                thinking_output_chars += len(response.thinking_text)
+                event_sink(
+                    "model_thinking",
+                    {
+                        "iteration": iteration,
+                        "followup_count": followup_count,
+                        "text": response.thinking_text,
+                    },
+                )
+            if response.input_tokens is None:
+                has_input_usage = False
+            else:
+                input_tokens += response.input_tokens
+                max_prompt_tokens = max(
+                    max_prompt_tokens or response.input_tokens,
+                    response.input_tokens,
+                )
+            if response.output_tokens is None:
+                has_output_usage = False
+            else:
+                output_tokens += response.output_tokens
+            if not response.requires_followup:
+                break
+            if followup_count >= ACTION_FOLLOWUP_LIMIT:
+                raise RuntimeError(
+                    "Model returned thinking without a JSON action after the "
+                    "allowed follow-up"
+                )
+            input_items.extend(response.continuation_items or [])
+            input_items.append({"role": "user", "content": ACTION_FOLLOWUP_PROMPT})
+            followup_count += 1
             event_sink(
-                "model_thinking",
-                {"iteration": iteration, "text": response.thinking_text},
+                "model_followup",
+                {
+                    "iteration": iteration,
+                    "followup_count": followup_count,
+                    "reason": "thinking_without_action",
+                },
             )
-        if response.input_tokens is None:
-            has_input_usage = False
-        else:
-            input_tokens += response.input_tokens
-            max_prompt_tokens = max(
-                max_prompt_tokens or response.input_tokens,
-                response.input_tokens,
-            )
-        if response.output_tokens is None:
-            has_output_usage = False
-        else:
-            output_tokens += response.output_tokens
 
         calls = [
             item for item in response.output_items

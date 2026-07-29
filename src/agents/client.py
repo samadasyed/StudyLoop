@@ -18,6 +18,7 @@ class ModelResponse:
     output_tokens: int | None
     continuation_items: list[dict[str, Any]] | None = None
     thinking_text: str = ""
+    requires_followup: bool = False
 
 
 class ModelClient(Protocol):
@@ -263,6 +264,29 @@ class OllamaChatClient:
             thinking = message.get("thinking", "")
             if not isinstance(content, str) or not isinstance(thinking, str):
                 raise OllamaError("Ollama assistant content/thinking must be text")
+            if not content.strip() and thinking.strip() and self.thinking:
+                return ModelResponse(
+                    output_text="",
+                    output_items=[],
+                    raw=raw,
+                    input_tokens=_optional_int(raw.get("prompt_eval_count")),
+                    output_tokens=_optional_int(raw.get("eval_count")),
+                    continuation_items=[
+                        {
+                            "type": "ollama_message",
+                            "message": {
+                                "role": "assistant",
+                                "content": "",
+                                "thinking": thinking,
+                            },
+                            "call_ids": [],
+                            "call_names": [],
+                            "tool_protocol": "json_action",
+                        }
+                    ],
+                    thinking_text=thinking,
+                    requires_followup=True,
+                )
             action = _parse_ollama_action(content, tool_names=tool_names)
         except OllamaError as exc:
             raise OllamaResponseError(str(exc), raw=raw) from exc

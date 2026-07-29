@@ -223,3 +223,24 @@ class OllamaChatClientTest(TestCase):
                 input_items=[{"role": "user", "content": "What does it return?"}],
             )
         self.assertEqual(raised.exception.raw, raw)
+
+    def test_thinking_only_response_requests_followup(self) -> None:
+        raw = {
+            "message": {
+                "role": "assistant",
+                "content": "",
+                "thinking": "I should inspect the source first.",
+            },
+            "prompt_eval_count": 50,
+            "eval_count": 12,
+            "done": True,
+            "done_reason": "stop",
+        }
+        requester = FakeRequester([raw])
+        response = client(requester, thinking=True).create_response(
+            instructions="Use source.",
+            input_items=[{"role": "user", "content": "What does it return?"}],
+        )
+        self.assertTrue(response.requires_followup)
+        self.assertEqual(response.thinking_text, "I should inspect the source first.")
+        self.assertEqual(response.raw, raw)
