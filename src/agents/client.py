@@ -234,6 +234,13 @@ class OllamaChatClient:
             raise OllamaError(
                 "Structured grading output is reserved for the OpenAI grader"
             )
+        request_thinking = self.thinking
+        for item in input_items:
+            if item.get("type") == "ollama_control":
+                control = item.get("thinking")
+                if not isinstance(control, bool):
+                    raise OllamaError("Ollama thinking control must be boolean")
+                request_thinking = control
         action_instructions, action_schema, tool_names = _ollama_action_protocol(
             instructions,
             tools,
@@ -242,7 +249,7 @@ class OllamaChatClient:
             "model": self.model,
             "messages": _ollama_messages(action_instructions, input_items),
             "stream": False,
-            "think": self.thinking,
+            "think": request_thinking,
             "options": {
                 "temperature": self.temperature,
                 "seed": self.seed,
@@ -266,7 +273,7 @@ class OllamaChatClient:
             thinking = message.get("thinking", "")
             if not isinstance(content, str) or not isinstance(thinking, str):
                 raise OllamaError("Ollama assistant content/thinking must be text")
-            if not content.strip() and thinking.strip() and self.thinking:
+            if not content.strip() and thinking.strip() and request_thinking:
                 return ModelResponse(
                     output_text="",
                     output_items=[],
@@ -383,6 +390,8 @@ def _ollama_messages(
     call_protocols: dict[str, str] = {}
     for item in input_items:
         item_type = item.get("type")
+        if item_type == "ollama_control":
+            continue
         if item_type == "ollama_message":
             message = item.get("message")
             call_ids = item.get("call_ids")

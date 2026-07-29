@@ -285,9 +285,16 @@ class RunExamTest(TestCase):
             self.assertIn("model_thinking", [event["event"] for event in events])
             self.assertIn("model_followup", [event["event"] for event in events])
             self.assertEqual(len(answer_client.calls), 2)
+            retry_items = answer_client.calls[1]["input_items"]
+            self.assertTrue(
+                any(
+                    "Return the required JSON action" in item.get("content", "")
+                    for item in retry_items
+                )
+            )
             self.assertIn(
-                "Return the required JSON action",
-                answer_client.calls[1]["input_items"][-1]["content"],
+                {"type": "ollama_control", "thinking": False},
+                retry_items,
             )
             grader_payload = grader_client.calls[0]["input_items"][0]["content"]
             self.assertNotIn("private Gemma reasoning", grader_payload)

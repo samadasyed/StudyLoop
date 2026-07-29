@@ -264,3 +264,45 @@ class OllamaChatClientTest(TestCase):
         self.assertTrue(response.requires_followup)
         self.assertEqual(response.followup_reason, "final_signal")
         self.assertEqual(response.output_text, "")
+
+    def test_request_control_disables_thinking_without_sending_a_message(self) -> None:
+        requester = FakeRequester(
+            [
+                {
+                    "message": {
+                        "role": "assistant",
+                        "content": json.dumps(
+                            {
+                                "action": "tool",
+                                "tool_name": "glob",
+                                "arguments": {"pattern": "**/*.py"},
+                            }
+                        ),
+                    },
+                    "done": True,
+                }
+            ]
+        )
+        response = client(requester, thinking=True).create_response(
+            instructions="Use source.",
+            input_items=[
+                {"role": "user", "content": "Find Python files."},
+                {"type": "ollama_control", "thinking": False},
+            ],
+            tools=[
+                {
+                    "type": "function",
+                    "name": "glob",
+                    "description": "List files.",
+                    "parameters": {"type": "object"},
+                }
+            ],
+        )
+        self.assertEqual(response.output_items[0]["name"], "glob")
+        payload = requester.calls[0][2]
+        assert payload is not None
+        self.assertFalse(payload["think"])
+        self.assertEqual(
+            [message["role"] for message in payload["messages"]],
+            ["system", "user"],
+        )

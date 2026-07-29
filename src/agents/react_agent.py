@@ -55,11 +55,18 @@ def run_agent(
         available_tools = tools.schemas if iteration < max_tool_iterations else None
         followup_count = 0
         thinking_followup_count = 0
+        disable_thinking_for_followup = False
         while True:
+            request_items = input_items
+            if disable_thinking_for_followup:
+                request_items = [
+                    *input_items,
+                    {"type": "ollama_control", "thinking": False},
+                ]
             try:
                 response = client.create_response(
                     instructions=instructions,
-                    input_items=input_items,
+                    input_items=request_items,
                     tools=available_tools,
                 )
             except OllamaResponseError as exc:
@@ -108,6 +115,7 @@ def run_agent(
             if reason == "final_signal":
                 available_tools = None
                 followup_prompt = FINAL_FOLLOWUP_PROMPT
+                disable_thinking_for_followup = False
             else:
                 if thinking_followup_count >= ACTION_FOLLOWUP_LIMIT:
                     raise RuntimeError(
@@ -115,6 +123,7 @@ def run_agent(
                         "the allowed follow-up"
                     )
                 thinking_followup_count += 1
+                disable_thinking_for_followup = True
                 followup_prompt = (
                     ACTION_FOLLOWUP_PROMPT
                     if available_tools

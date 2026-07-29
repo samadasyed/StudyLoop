@@ -110,11 +110,12 @@ compute.
 
 If a thinking-enabled turn contains a non-empty Ollama `thinking` field but no
 visible JSON action, the harness logs the raw response and thinking trace, then
-issues one fixed follow-up asking for the required action. This does not consume
-a repository tool call. Its prompt and generated tokens are counted normally,
-and a second thinking-only response fails and preserves the trajectory. The
-policy is available in every cell but triggers only when the model produces
-this incomplete turn.
+issues one fixed follow-up asking for the required action with thinking disabled
+for that recovery request. This forces an observable action rather than another
+unbounded reasoning-only turn. It does not consume a repository tool call. Its
+prompt and generated tokens are counted normally, and a failed recovery
+preserves the trajectory. The policy is available in every cell but triggers
+only when the model produces this incomplete turn.
 
 ## Fixed grader
 
