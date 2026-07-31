@@ -264,7 +264,6 @@ docs/                    protocol, compute notes, pilot plans, and results
 - [Day 1 results](docs/PILOT_RESULTS.md)
 - [Day 2 results](docs/DAY2_RESULTS.md)
 
-## Release note
+## License
 
-This repository does not yet include an owner-selected software license. Until
-one is added, public visibility alone does not grant reuse rights.
+StudyLoop is released under the [MIT License](LICENSE).
