@@ -1,7 +1,7 @@
 # StudyLoop experiment protocol
 
-Status: pre-registered implementation design; only the one-question Base
-engineering milestone is currently implemented.
+Status: frozen through the completed five-question Base v3 engineering pilot.
+Base is implemented; Cheatsheet and StudyLoop remain planned work.
 
 ## Research question
 
@@ -48,6 +48,18 @@ The primary experiment fixes `study_thinking=false`.
 Cheatsheet produces one guide and StudyLoop produces one guide. Each guide is
 frozen and hashed before evaluation, then reused for both evaluation-thinking
 modes, every tool budget, and every question in its study condition.
+
+The two study methods share these study-stage ceilings:
+
+- at most 20 repository tool calls across the complete guide-generation run;
+- at most 2,048 generated tokens in the final guide; and
+- the same 32,768-token context and 4,000-character tool-output cap used by the
+  answerer.
+
+The ceilings control repository access and the artifact presented at evaluation
+time. StudyLoop may use more intermediate generation than Cheatsheet by design,
+so every study-stage model call, token, tool call, file read, runtime, recovery,
+and intermediate artifact must be logged and reported separately.
 
 Varying thinking during both guide generation and evaluation would confound two
 causal mechanisms. Study-time thinking is therefore reserved for a later
@@ -151,9 +163,12 @@ rejects unknown or duplicate claims, and computes scores locally:
 - strict score: lenient score only when every core claim is satisfied, otherwise
   zero.
 
-Before a paid full run, the five-question engineering pilot should receive a
-small human audit for judge agreement. Grader changes must then be frozen before
-the full experiment and must not be optimized to favor a study condition.
+The completed five-question pilot received a claim-level audit: 47 of 48 GPT
+decisions clearly agreed with a manual reading, while one 42-point decision was
+materially debatable. The GPT decision remains the official frozen-grader
+result, and the conservative manual interpretation is reported separately as a
+sensitivity analysis. The grader and grading prompt remain unchanged; they must
+not be optimized against the pilot or to favor a study condition.
 
 ## Data separation
 

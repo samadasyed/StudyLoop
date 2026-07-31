@@ -1,20 +1,77 @@
 # StudyLoop
 
-Can an AI agent develop more useful expertise by actively testing and revising its understanding of a codebase, rather than producing a one-pass cheatsheet?
+StudyLoop is a small, inspectable research artifact asking whether an AI agent
+learns a codebase more effectively through active self-questioning and revision
+than through a one-pass cheatsheet.
 
-We compare three exam-agnostic studying conditions on the DSPy subset of StudyBench:
+The experiment uses the DSPy subset of StudyBench and compares three
+exam-agnostic conditions:
 
-1. No studying
-2. One-pass cheatsheet
-3. Active self-questioning and note revision
+1. **Base** — no precomputed study artifact.
+2. **Cheatsheet** — one guide produced in a single repository-study session.
+3. **StudyLoop** — a guide produced through survey, self-questioning, grounded
+   answering, critique, and revision.
 
-All conditions use the same model, repository snapshot, repository tools, evaluation questions, and inference budgets. Studying algorithms cannot access evaluation questions, gold answers, rubrics, evidence, or labels derived from the exam.
+Study stages cannot access evaluation questions, gold answers, rubrics,
+benchmark evidence, topic labels, or summaries derived from the exam. Guides
+are frozen before evaluation.
 
-## Why this project exists
+## Project status
 
-A simple study guide may help an agent answer questions more cheaply, but passive note generation can miss gaps in understanding. StudyLoop tests whether an agent benefits from actively generating questions, answering them from the source corpus, critiquing its own understanding, and revising a final fixed guide.
+This repository is a work-in-progress research release, not a completed
+benchmark submission.
 
-## StudyLoop algorithm
+| Component | Status |
+| --- | --- |
+| Base evaluation harness | Implemented and tested |
+| Evaluation thinking on/off | Implemented as a separate factor |
+| Resumable five-question Base pilot | Completed |
+| Cheatsheet | Next implementation milestone |
+| StudyLoop | Planned after Cheatsheet |
+| Full 30-question experiment | Not run |
+
+The Base harness passes 35 offline tests. It pins the model and data revisions,
+keeps Ollama on a loopback-only connection, confines repository tools to the
+target checkout, preserves raw failures, and records model, prompt, token,
+tool, file, runtime, and grader metadata.
+
+## Provider separation
+
+The two providers have deliberately non-overlapping roles:
+
+```text
+StudyBench question
+        ↓
+Gemma 4 12B searches the pinned DSPy repository and writes the answer
+        ↓
+GPT-5.6 Sol grades the completed answer against grader-only benchmark data
+```
+
+- `gemma4:12b-it-qat`, served privately through Ollama, performs all repository
+  work and answer generation. It will also perform all guide generation.
+- `gpt-5.6-sol`, called through the OpenAI Responses API, grades only the final
+  completed answer.
+
+The grader does not search the repository, answer evaluation questions, write
+study guides, or receive Gemma's thinking trace. Gemma never receives gold
+answers, rubrics, or benchmark evidence.
+
+## Experimental design
+
+The planned factorial experiment separates studying method from
+evaluation-time thinking:
+
+| Factor | Levels |
+| --- | --- |
+| Study method | Base, Cheatsheet, StudyLoop |
+| Evaluation thinking | Off, On |
+| Evaluation tool budget | Direct, Search-5, Search-20 |
+
+The full design contains 18 cells and 30 paired questions, or 540 evaluation
+trajectories. Primary analysis will compare score against actual generated
+compute as well as nominal tool budgets.
+
+The fixed StudyLoop process is:
 
 ```text
 survey repository
@@ -22,101 +79,58 @@ survey repository
 → generate self-questions
 → answer using repository tools
 → critique weak or unsupported understanding
-→ revise a fixed study guide
-→ freeze guide
+→ revise one fixed guide
+→ freeze and hash the guide
 → evaluate on unseen questions
 ```
 
-## Experimental conditions
+The protocol, data boundaries, recovery rules, and fixed grader are specified
+in [the experiment protocol](docs/EXPERIMENT_PROTOCOL.md).
 
-### Base
+## Base pilot result
 
-The model answers each question with the repository tools but receives no precomputed study artifact.
+The completed v3 engineering pilot evaluated the first five pinned DSPy items
+under Base/Search-5 with evaluation thinking off and on. All ten cells completed
+and made exactly ten included grading calls.
 
-### Cheatsheet
+| Metric | Thinking off | Thinking on |
+| --- | ---: | ---: |
+| Mean lenient score | 15.8 | 26.8 |
+| Mean strict score | 0.0 | 0.0 |
+| Mean runtime per answer | 8.5 min | 17.8 min |
+| Total runtime | 42.3 min | 88.9 min |
+| Answerer output tokens | 7,032 | 12,389 |
 
-The model studies the repository once and writes a fixed guide. The guide is reused for every evaluation question.
+The official paired mean lenient difference was +11 points, but the five
+questions form one narrow GEPA topic cluster and the paired interval crossed
+zero. One 42-point grader decision was materially debatable; changing only that
+decision reduces the descriptive difference to +2.6. The official frozen-grader
+result and the conservative sensitivity analysis are both retained.
 
-### StudyLoop
+This pilot validates the engineering path. It does not establish a general
+benefit from thinking or from any study method. See the complete
+[Day 2 results](docs/DAY2_RESULTS.md) and the earlier
+[Day 1 results](docs/PILOT_RESULTS.md).
 
-The model studies the repository through self-questioning, grounded answering, critique, and revision. The final guide is frozen before evaluation.
+## Requirements
 
-## Initial scope
+- Python 3.11 or newer
+- [uv](https://docs.astral.sh/uv/)
+- Access to the pinned StudyBench dataset and DSPy repository revisions
+- A private Ollama endpoint containing the pinned Gemma model
+- An OpenAI API key for grading only
 
-- Benchmark: DSPy subset of StudyBench
-- Questions: 30
-- Answerer/study model: Gemma 4 12B
-- Grader: GPT-5.6 Sol, isolated from studying and answering
-- Study methods: Base, Cheatsheet, StudyLoop
-- Evaluation-thinking factor: off, on
-- Evaluation budgets: direct, 5 tool iterations, 20 tool iterations
-- Final guide length: fixed and equal across Cheatsheet and StudyLoop
+The documented environment used Ollama 0.32.5 and an SSH tunnel exposing the
+remote loopback service locally at `127.0.0.1:11435`. Do not expose the Ollama
+port publicly.
 
-## First target
+## Setup
 
-```bash
-python -m src.evaluation.run_exam \
-  --condition base \
-  --question-limit 1 \
-  --max-tool-iterations 5
-```
-
-That command should:
-
-1. Load one evaluation item.
-2. Let the agent answer with repository tools.
-3. Save the full trajectory.
-4. Grade the answer.
-5. Write a machine-readable result.
-
-## Reproducibility goals
-
-Every run should record:
-
-- Git commit
-- Dataset version
-- DSPy repository commit
-- Model name
-- Model digest and provider role
-- Prompt version
-- Condition
-- Evaluation-thinking and study-thinking settings
-- Inference budget
-- Cumulative input tokens, maximum per-call prompt tokens, and output tokens
-- Tool calls
-- Files read
-- Runtime
-- Score
-- Random seed when applicable
-
-## Status
-
-The dual-provider Base milestone is implemented and passes its offline tests.
-Gemma performs repository work and answer generation through private Ollama;
-GPT-5.6 Sol only grades the completed answer through the OpenAI Responses API.
-The synthetic context-capacity diagnostic passed at 16K and 32K, and the
-experiment freezes 32K. The first live Base run is waiting on a locally
-configured OpenAI API key and an active Ollama SSH tunnel.
-Cheatsheet and StudyLoop are intentionally not implemented yet.
-
-The frozen factorial design is documented in
-[`docs/EXPERIMENT_PROTOCOL.md`](docs/EXPERIMENT_PROTOCOL.md). Local hardware and
-context-window limitations are documented in
-[`docs/COMPUTE_CONSTRAINTS.md`](docs/COMPUTE_CONSTRAINTS.md).
-
-## Milestone 1 setup
-
-StudyLoop currently implements only the one-question Base pipeline. It expects
-these pinned inputs:
-
-- StudyBench dataset revision:
-  `11e27d7c4e7ac98515ef383fe4bf6700ff6821f2`
-- DSPy repository commit:
-  `9cdb0aac28b2a04b064e40697ccd301872cf6a43`
-
-From a clean checkout, download those exact revisions:
+Clone the exact external inputs into ignored artifact directories:
 
 ```bash
+mkdir -p artifacts/datasets artifacts/repos
+
 git clone https://huggingface.co/datasets/jacobli/studybench \
   artifacts/datasets/studybench
 git -C artifacts/datasets/studybench checkout --detach \
@@ -127,48 +141,36 @@ git -C artifacts/repos/dspy checkout --detach \
   9cdb0aac28b2a04b064e40697ccd301872cf6a43
 ```
 
-Install the locked environment. Start the private Ollama SSH tunnel so its API is
-available only through local port `11435`, then configure the two providers:
+Install the locked Python environment:
 
 ```bash
 uv sync --locked
-export OLLAMA_BASE_URL="http://127.0.0.1:11435"
-export OLLAMA_MODEL="gemma4:12b-it-qat"
-export OPENAI_API_KEY="..."
 ```
 
-The harness pins the Ollama model digest and the grader model
-`gpt-5.6-sol`. The grader uses `high` reasoning and strict Structured Outputs.
-Keep the API key in your shell or secret manager; never paste it into repository
-configuration or chat.
-
-Gemma requests repository tools through a schema-constrained JSON action
-protocol. This works around an Ollama 0.32.5 parser failure observed with
-argument-bearing Gemma 4 tool calls and is held constant across all conditions.
-The rationale is recorded in
-[`docs/EXPERIMENT_PROTOCOL.md`](docs/EXPERIMENT_PROTOCOL.md).
-
-The selected 32K context was measured without loading StudyBench data. Reproduce
-the 16K/32K diagnostic with:
+Copy the safe template, add the local grader key, and load it without printing
+its value:
 
 ```bash
-uv run python -m src.diagnostics.context_capacity
+cp .env.example .env
+set -a
+source .env
+set +a
 ```
 
-The measurement and decision rule are recorded in
-[`docs/COMPUTE_CONSTRAINTS.md`](docs/COMPUTE_CONSTRAINTS.md).
+`.env` is ignored. Never commit, log, paste, or send `OPENAI_API_KEY`.
 
-The completed one-question paired Base pilot, including its negative score and
-compute observations, is recorded in
-[`docs/PILOT_RESULTS.md`](docs/PILOT_RESULTS.md). It is an engineering result,
-not a benchmark conclusion.
+The harness pins:
 
-The five-question paired Base pilot protocol is in
-[`docs/FIVE_QUESTION_PILOT.md`](docs/FIVE_QUESTION_PILOT.md), and its completed
-v3 results are reported in
-[`docs/DAY2_RESULTS.md`](docs/DAY2_RESULTS.md).
+- StudyBench revision
+  `11e27d7c4e7ac98515ef383fe4bf6700ff6821f2`;
+- DSPy commit `9cdb0aac28b2a04b064e40697ccd301872cf6a43`;
+- Gemma model tag and digest;
+- a 32,768-token Ollama context;
+- GPT-5.6 Sol with high reasoning and strict Structured Outputs.
 
-Run the first milestone:
+## Run the Base condition
+
+Run one Search-5 question with evaluation thinking off:
 
 ```bash
 uv run python -m src.evaluation.run_exam \
@@ -177,33 +179,92 @@ uv run python -m src.evaluation.run_exam \
   --max-tool-iterations 5
 ```
 
-Run the paired evaluation-thinking cell with:
+Add `--evaluation-thinking` for the paired thinking-on cell. Use
+`--max-tool-iterations 0` for Direct or `20` for Search-20.
+
+Run or resume the frozen ten-cell Base pilot with:
 
 ```bash
-uv run python -m src.evaluation.run_exam \
-  --condition base \
-  --question-limit 1 \
-  --max-tool-iterations 5 \
-  --evaluation-thinking
-```
-
-Run or resume the preregistered ten-cell pilot with:
-
-```bash
-set -a
-source .env
-set +a
 UV_CACHE_DIR=/tmp/studyloop-uv-cache \
   uv run python -m src.evaluation.run_base_pilot
 ```
 
-The command writes one trajectory to `results/raw/<run_id>.jsonl`, appends a
-row to `results/scores.csv`, and prints a score summary. Raw model responses are
-saved before parsing. Gemma thinking is logged privately when enabled but is
-never sent to the grader. API keys are never serialized.
+Live commands require the private Ollama tunnel and make paid OpenAI grading
+calls. The pilot has already completed; rerun it only when intentionally
+reproducing that engineering result.
 
-Run the offline acceptance tests without an API key:
+## Outputs
+
+A run writes:
+
+```text
+results/raw/<run_id>.jsonl
+results/scores.csv
+```
+
+Raw Ollama responses are saved before parsing. Gemma thinking is logged locally
+when enabled but is never sent to the grader. API keys are never serialized.
+
+Downloaded inputs, trajectories, score rows, diagnostic reports, and pilot
+checkpoints are ignored because they are generated or machine-specific research
+state. The current source release therefore includes aggregate pilot reports,
+not the private raw trajectories.
+
+## Context-capacity diagnostic
+
+The local 16K and 32K synthetic diagnostics both passed; 32K was selected as a
+compute-constrained operating point. The diagnostic does not load StudyBench
+data:
 
 ```bash
+uv run python -m src.diagnostics.context_capacity
+```
+
+See [compute constraints](docs/COMPUTE_CONSTRAINTS.md) for the measurements,
+decision rule, and limitations.
+
+## Tests
+
+The offline suite does not require an API key or live Ollama model:
+
+```bash
+uv lock --check
+uv run python -m compileall -q src tests
 uv run python -m unittest discover -s tests -v
 ```
+
+## Repository map
+
+```text
+prompts/                 versioned answer and grading prompts
+src/agents/              provider clients, tool protocol, and agent loop
+src/diagnostics/         context-capacity diagnostic
+src/evaluation/          dataset adapter, grader, exam runner, and pilot runner
+src/logging/             JSONL trajectory and CSV score writers
+tests/                   offline acceptance and regression tests
+docs/                    protocol, compute notes, pilot plans, and results
+```
+
+## Research limitations
+
+- Cheatsheet and StudyLoop are not implemented yet.
+- The completed pilot used five non-random questions from one topic cluster.
+- The answerer is a quantized 12B model on constrained local hardware.
+- Thinking roughly doubled runtime in the pilot and did not reliably improve
+  precise API synthesis.
+- All strict pilot scores were zero because every answer missed at least one
+  core rubric claim.
+- Raw trajectories are not part of the current source release.
+
+## Documentation
+
+- [Experiment protocol](docs/EXPERIMENT_PROTOCOL.md)
+- [Compute constraints](docs/COMPUTE_CONSTRAINTS.md)
+- [Five-question pilot protocol](docs/FIVE_QUESTION_PILOT.md)
+- [Day 1 results](docs/PILOT_RESULTS.md)
+- [Day 2 results](docs/DAY2_RESULTS.md)
+
+## Release note
+
+This repository does not yet include an owner-selected software license. Until
+one is added, public visibility alone does not grant reuse rights.

@@ -172,13 +172,20 @@ The ten included run identifiers, in execution order, are:
 Raw trajectories, score rows, and pilot checkpoints remain local ignored
 research outputs and are intentionally not committed.
 
-## Next gate
+## Decisions and next milestone
 
-Before building Cheatsheet and StudyLoop:
+The post-pilot gate is resolved as follows:
 
-1. Have a human resolve the one disputed 42-point claim.
-2. Decide whether the v3 action/final recovery rules are acceptable as the
-   permanent operational definition.
-3. Freeze the grader and compatibility policy after those decisions.
+1. Keep the GPT decision on the disputed 42-point claim as the official
+   frozen-grader result and retain the conservative manual interpretation as a
+   sensitivity analysis.
+2. Keep the v3 action/final recovery rules as the permanent operational
+   definition and apply them uniformly across conditions.
+3. Keep the grader and grading prompt unchanged rather than tuning them against
+   this narrow pilot.
 
-Only then should implementation expand beyond the Base condition.
+The next engineering milestone is the Cheatsheet study path, followed by
+StudyLoop. Both will use Gemma only, study thinking off, at most 20 repository
+tool calls, and a 2,048-generated-token final guide. No paid grading is needed
+until both study paths pass their offline data-separation and guide-freezing
+tests.

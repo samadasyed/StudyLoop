@@ -220,16 +220,10 @@ The detailed experimental specification and compatibility decisions are in
 [EXPERIMENT_PROTOCOL.md](EXPERIMENT_PROTOCOL.md). Hardware measurements are in
 [COMPUTE_CONSTRAINTS.md](COMPUTE_CONSTRAINTS.md).
 
-## Next gate
+## Subsequent gate
 
-Before a five-question paid Base pilot:
-
-1. Have a human reviewer confirm the two candidate-answer and claim audits.
-2. Decide whether the one non-thinking visible-action recovery is acceptable as
-   part of the operational definition of the thinking condition.
-3. If accepted, freeze the implementation introduced by commit `3796139` and
-   run the paired five-question Base pilot without further prompt or harness
-   tuning.
-
-Cheatsheet and StudyLoop conditions should remain unimplemented until this gate
-is resolved.
+This Day 1 gate was completed by the versioned five-question Base pilot. Two
+intermediate versions stopped at preserved model/protocol failures; version 3
+completed all ten paired cells without prompt or grader tuning. The protocol,
+results, claim audit, and decisions are recorded in
+[DAY2_RESULTS.md](DAY2_RESULTS.md).
