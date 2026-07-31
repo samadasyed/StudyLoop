@@ -49,7 +49,11 @@ def execute(
         "base_evaluation": sha256_text(base_prompt),
         "grading": sha256_text(grading_prompt),
     }
-    items = load_items(settings.dataset_path, limit=settings.question_limit)
+    items = load_items(
+        settings.dataset_path,
+        limit=None if settings.question_ids else settings.question_limit,
+        item_ids=settings.question_ids,
+    )
     records: list[RunRecord] = []
     for item in items:
         started = time.monotonic()
@@ -72,6 +76,7 @@ def execute(
             "grader_model": grader_client.model,
             "evaluation_thinking": settings.evaluation_thinking,
             "study_thinking": settings.study_thinking,
+            "question_selection": list(settings.question_ids) or None,
             "answerer_settings": {
                 "model_digest": settings.ollama_model_digest,
                 "base_url": settings.ollama_base_url,
@@ -177,6 +182,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--condition", choices=["base"], default="base")
     parser.add_argument("--question-limit", type=int, default=1)
+    parser.add_argument(
+        "--question-id",
+        action="append",
+        default=[],
+        help="Run one exact StudyBench id; repeat to select multiple ids.",
+    )
     parser.add_argument("--max-tool-iterations", type=int, default=5)
     parser.add_argument(
         "--evaluation-thinking",
@@ -215,6 +226,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         grader_model=args.grader_model,
         condition=args.condition,
         question_limit=args.question_limit,
+        question_ids=tuple(args.question_id),
         max_tool_iterations=args.max_tool_iterations,
         evaluation_thinking=args.evaluation_thinking,
         ollama_context_length=args.ollama_context_length,

@@ -42,3 +42,9 @@ class RunSettingsTest(TestCase):
     def test_primary_protocol_rejects_study_time_thinking(self) -> None:
         with self.assertRaisesRegex(ConfigurationError, "later ablation"):
             settings(study_thinking=True).validate(require_credentials=True)
+
+    def test_question_ids_must_be_unique(self) -> None:
+        with self.assertRaisesRegex(ConfigurationError, "must be unique"):
+            settings(question_ids=("one", "one")).validate(
+                require_credentials=True
+            )

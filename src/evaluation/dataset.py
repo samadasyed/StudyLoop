@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 from src.models import EvaluationItem, EvidenceSpan, RubricClaim
 
@@ -11,7 +11,15 @@ class DatasetError(ValueError):
     """Raised when StudyBench data does not match the pinned schema."""
 
 
-def load_items(path: Path, *, limit: int | None = None) -> list[EvaluationItem]:
+def load_items(
+    path: Path,
+    *,
+    limit: int | None = None,
+    item_ids: Sequence[str] | None = None,
+) -> list[EvaluationItem]:
+    requested_ids = tuple(item_ids or ())
+    if len(set(requested_ids)) != len(requested_ids):
+        raise DatasetError("Requested evaluation ids must be unique")
     items: list[EvaluationItem] = []
     seen_ids: set[str] = set()
     try:
@@ -32,10 +40,20 @@ def load_items(path: Path, *, limit: int | None = None) -> list[EvaluationItem]:
             raise DatasetError(f"Duplicate evaluation id: {item.id}")
         seen_ids.add(item.id)
         items.append(item)
-        if limit is not None and len(items) >= limit:
+        if not requested_ids and limit is not None and len(items) >= limit:
             break
     if not items:
         raise DatasetError(f"Dataset contains no evaluation items: {path}")
+    if requested_ids:
+        items_by_id = {item.id: item for item in items}
+        missing = [
+            item_id for item_id in requested_ids if item_id not in items_by_id
+        ]
+        if missing:
+            raise DatasetError(
+                f"Requested evaluation ids not found: {', '.join(missing)}"
+            )
+        return [items_by_id[item_id] for item_id in requested_ids]
     return items
 
 

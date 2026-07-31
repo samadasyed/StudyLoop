@@ -32,6 +32,7 @@ class RunSettings:
     grader_model: str
     condition: str = "base"
     question_limit: int = 1
+    question_ids: tuple[str, ...] = ()
     max_tool_iterations: int = 5
     evaluation_thinking: bool = False
     study_thinking: bool = False
@@ -58,6 +59,10 @@ class RunSettings:
             )
         if self.question_limit < 1:
             raise ConfigurationError("question_limit must be at least 1")
+        if any(not question_id.strip() for question_id in self.question_ids):
+            raise ConfigurationError("question_ids cannot contain empty values")
+        if len(set(self.question_ids)) != len(self.question_ids):
+            raise ConfigurationError("question_ids must be unique")
         if self.max_tool_iterations < 0:
             raise ConfigurationError("max_tool_iterations cannot be negative")
         if self.study_thinking:
@@ -189,6 +194,7 @@ def from_environment(
     grader_model: str | None,
     condition: str,
     question_limit: int,
+    question_ids: tuple[str, ...],
     max_tool_iterations: int,
     evaluation_thinking: bool,
     ollama_context_length: int | None,
@@ -213,6 +219,7 @@ def from_environment(
         grader_model=selected_grader,
         condition=condition,
         question_limit=question_limit,
+        question_ids=question_ids,
         max_tool_iterations=max_tool_iterations,
         evaluation_thinking=evaluation_thinking,
         ollama_base_url=os.environ.get(

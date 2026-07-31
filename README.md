@@ -163,6 +163,10 @@ compute observations, is recorded in
 [`docs/PILOT_RESULTS.md`](docs/PILOT_RESULTS.md). It is an engineering result,
 not a benchmark conclusion.
 
+The next frozen engineering check is the resumable five-question paired Base
+pilot in
+[`docs/FIVE_QUESTION_PILOT.md`](docs/FIVE_QUESTION_PILOT.md).
+
 Run the first milestone:
 
 ```bash
@@ -180,6 +184,16 @@ uv run python -m src.evaluation.run_exam \
   --question-limit 1 \
   --max-tool-iterations 5 \
   --evaluation-thinking
+```
+
+Run or resume the preregistered ten-cell pilot with:
+
+```bash
+set -a
+source .env
+set +a
+UV_CACHE_DIR=/tmp/studyloop-uv-cache \
+  uv run python -m src.evaluation.run_base_pilot
 ```
 
 The command writes one trajectory to `results/raw/<run_id>.jsonl`, appends a
