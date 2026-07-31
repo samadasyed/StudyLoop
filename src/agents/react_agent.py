@@ -112,7 +112,10 @@ def run_agent(
             if not response.requires_followup:
                 break
             reason = response.followup_reason
-            if reason == "final_signal":
+            if reason in {
+                "final_signal",
+                "final_signal_with_discarded_content",
+            }:
                 available_tools = None
                 followup_prompt = FINAL_FOLLOWUP_PROMPT
                 disable_thinking_for_followup = False

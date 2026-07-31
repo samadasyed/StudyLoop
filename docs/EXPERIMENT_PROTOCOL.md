@@ -117,6 +117,14 @@ prompt and generated tokens are counted normally, and a failed recovery
 preserves the trajectory. The policy is available in every cell but triggers
 only when the model produces this incomplete turn.
 
+If Gemma emits `action: "final"` with an empty `tool_name` but incorrectly puts
+a non-empty answer in the sole `arguments.content` field, the harness logs and
+counts the raw generation, discards that embedded text, normalizes the stored
+readiness signal, and requests the same separate plain-text final answer. Other
+non-empty final-action argument shapes still fail. This narrow compatibility
+rule preserves the tool-free final-answer protocol rather than silently scoring
+text produced in the wrong channel.
+
 ## Fixed grader
 
 The judge configuration is:

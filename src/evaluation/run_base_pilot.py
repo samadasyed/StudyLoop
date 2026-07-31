@@ -13,7 +13,7 @@ from src.evaluation import run_exam
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-PILOT_NAME = "base-search5-five-question-v1"
+PILOT_NAME = "base-search5-five-question-v2"
 PILOT_QUESTION_IDS = (
     "dspy_db6c58a4b861",
     "dspy_024049972dfc",

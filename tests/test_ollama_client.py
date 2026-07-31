@@ -265,6 +265,85 @@ class OllamaChatClientTest(TestCase):
         self.assertEqual(response.followup_reason, "final_signal")
         self.assertEqual(response.output_text, "")
 
+    def test_final_signal_discards_embedded_answer_before_followup(self) -> None:
+        raw_content = json.dumps(
+            {
+                "action": "final",
+                "tool_name": "",
+                "arguments": {"content": "A long answer in the wrong field."},
+            }
+        )
+        requester = FakeRequester(
+            [
+                {
+                    "message": {
+                        "role": "assistant",
+                        "content": raw_content,
+                    },
+                    "done": True,
+                }
+            ]
+        )
+        response = client(requester).create_response(
+            instructions="Use source.",
+            input_items=[{"role": "user", "content": "What does it return?"}],
+            tools=[
+                {
+                    "type": "function",
+                    "name": "glob",
+                    "description": "List files.",
+                    "parameters": {"type": "object"},
+                }
+            ],
+        )
+        self.assertTrue(response.requires_followup)
+        self.assertEqual(
+            response.followup_reason,
+            "final_signal_with_discarded_content",
+        )
+        self.assertEqual(response.raw["message"]["content"], raw_content)
+        continuation = response.continuation_items[0]
+        self.assertEqual(
+            json.loads(continuation["message"]["content"]),
+            {"action": "final", "tool_name": "", "arguments": {}},
+        )
+
+    def test_final_signal_rejects_other_nonempty_arguments(self) -> None:
+        requester = FakeRequester(
+            [
+                {
+                    "message": {
+                        "role": "assistant",
+                        "content": json.dumps(
+                            {
+                                "action": "final",
+                                "tool_name": "",
+                                "arguments": {"path": "sample.py"},
+                            }
+                        ),
+                    },
+                    "done": True,
+                }
+            ]
+        )
+        with self.assertRaisesRegex(
+            OllamaResponseError, "final action fields are inconsistent"
+        ):
+            client(requester).create_response(
+                instructions="Use source.",
+                input_items=[
+                    {"role": "user", "content": "What does it return?"}
+                ],
+                tools=[
+                    {
+                        "type": "function",
+                        "name": "glob",
+                        "description": "List files.",
+                        "parameters": {"type": "object"},
+                    }
+                ],
+            )
+
     def test_request_control_disables_thinking_without_sending_a_message(self) -> None:
         requester = FakeRequester(
             [

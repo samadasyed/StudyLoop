@@ -61,6 +61,82 @@ def response(
 
 
 class RunExamTest(TestCase):
+    def test_embedded_final_signal_still_uses_plain_text_followup(self) -> None:
+        answer_client = FakeClient(
+            "fake-answer-model",
+            [
+                response(
+                    continuation_items=[
+                        {
+                            "type": "ollama_message",
+                            "message": {
+                                "role": "assistant",
+                                "content": json.dumps(
+                                    {
+                                        "action": "final",
+                                        "tool_name": "",
+                                        "arguments": {},
+                                    }
+                                ),
+                            },
+                            "call_ids": [],
+                            "call_names": [],
+                            "tool_protocol": "json_action",
+                        }
+                    ],
+                    requires_followup=True,
+                    followup_reason="final_signal_with_discarded_content",
+                ),
+                response(text="Call `answer()`; it returns 42."),
+            ],
+        )
+        grader_client = FakeClient(
+            "fake-grader-model",
+            [
+                response(
+                    text=json.dumps(
+                        {
+                            "claims": [
+                                {
+                                    "claim_id": "c1",
+                                    "satisfied": True,
+                                    "reason": "Correct call.",
+                                },
+                                {
+                                    "claim_id": "c2",
+                                    "satisfied": True,
+                                    "reason": "Correct value.",
+                                },
+                            ]
+                        }
+                    )
+                )
+            ],
+        )
+        with TemporaryDirectory() as directory:
+            settings = RunSettings(
+                dataset_path=FIXTURES / "studybench.jsonl",
+                repository_path=FIXTURES / "repo",
+                output_root=Path(directory) / "results",
+                model=answer_client.model,
+                grader_model=grader_client.model,
+                expected_repository_commit=None,
+                expected_dataset_revision=None,
+            )
+            record = execute(
+                settings,
+                answer_client=answer_client,
+                grader_client=grader_client,
+            )[0]
+        self.assertEqual(record.score_lenient, 100.0)
+        self.assertEqual(len(answer_client.calls), 2)
+        self.assertTrue(
+            any(
+                "complete final answer as plain text" in item.get("content", "")
+                for item in answer_client.calls[1]["input_items"]
+            )
+        )
+
     def test_one_question_runs_end_to_end(self) -> None:
         answer_client = FakeClient(
             "fake-answer-model",

@@ -340,9 +340,24 @@ class OllamaChatClient:
                 )
                 output_text = ""
             elif tool_names:
+                discarded_content = action.get(
+                    "_discarded_final_content", False
+                )
+                continuation_content = content
+                if discarded_content:
+                    continuation_content = json.dumps(
+                        {
+                            "action": "final",
+                            "tool_name": "",
+                            "arguments": {},
+                        }
+                    )
                 continuation = {
                     "type": "ollama_message",
-                    "message": {"role": "assistant", "content": content},
+                    "message": {
+                        "role": "assistant",
+                        "content": continuation_content,
+                    },
                     "call_ids": [],
                     "call_names": [],
                     "tool_protocol": "json_action",
@@ -356,7 +371,11 @@ class OllamaChatClient:
                     continuation_items=[continuation],
                     thinking_text=thinking,
                     requires_followup=True,
-                    followup_reason="final_signal",
+                    followup_reason=(
+                        "final_signal_with_discarded_content"
+                        if discarded_content
+                        else "final_signal"
+                    ),
                 )
             else:
                 output_text = action["answer"]
@@ -527,7 +546,21 @@ def _parse_ollama_action(content: str) -> dict[str, Any]:
     if action_type == "tool":
         if not tool_name:
             raise OllamaError("Ollama tool action fields are inconsistent")
-    elif tool_name or arguments:
+    elif tool_name:
+        raise OllamaError("Ollama final action fields are inconsistent")
+    elif arguments:
+        embedded_content = arguments.get("content")
+        if (
+            set(arguments) == {"content"}
+            and isinstance(embedded_content, str)
+            and embedded_content.strip()
+        ):
+            return {
+                "action": "final",
+                "tool_name": "",
+                "arguments": {},
+                "_discarded_final_content": True,
+            }
         raise OllamaError("Ollama final action fields are inconsistent")
     return action
 
