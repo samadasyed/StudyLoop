@@ -267,3 +267,4 @@ docs/                    protocol, compute notes, pilot plans, and results
 ## License
 
 StudyLoop is released under the [MIT License](LICENSE).
+Will switch to Apache 2.0 once experiments are finished.
