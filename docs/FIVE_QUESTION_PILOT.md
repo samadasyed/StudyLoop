@@ -1,7 +1,7 @@
 # Five-question Base pilot protocol
 
-Status: version 1 stopped after a preserved model/protocol failure; version 2
-is frozen before execution and awaits approval for the added grader cost.
+Status: versions 1 and 2 stopped after preserved model/protocol failures;
+version 3 is frozen before execution.
 
 ## Purpose
 
@@ -64,7 +64,7 @@ request is counted as model compute but not as one of the five repository tool
 calls.
 
 The pilot runner checkpoints its progress in the ignored file
-`results/pilots/base-search5-five-question-v2.json`. It records the StudyLoop
+`results/pilots/base-search5-five-question-v3.json`. It records the StudyLoop
 harness commit and refuses to resume on a different revision. On restart, it
 checks whether an interrupted attempt already produced a completed trajectory
 before issuing another model or grader call. Completed cells are never rerun.
@@ -85,8 +85,21 @@ Version 1 ran on harness commit `9090ae2` and completed five graded cells. Cell
 The raw response and approximately 20-minute failed attempt are retained.
 Version 1 will not be resumed or mixed with later results. Version 2 adds the
 narrow final-signal compatibility rule documented in
-[EXPERIMENT_PROTOCOL.md](EXPERIMENT_PROTOCOL.md) and reruns all ten cells from
-one new committed harness revision.
+[EXPERIMENT_PROTOCOL.md](EXPERIMENT_PROTOCOL.md) and was intended to rerun all
+ten cells from one new committed harness revision.
+
+### Version 2 stop
+
+Version 2 ran on harness commit `85ca0ea` and stopped in cell 1 before grading.
+After five valid repository calls, Ollama reported a completed tool-free final
+response with 54 generated tokens but an empty assistant `content` field. The
+failed trajectory is
+`20260731T051123650456Z-base-no-think-dspy_db6c58a4b861-50260fba`.
+
+Version 2 used none of the ten newly authorized grader calls. It will not be
+retried or mixed with later results. Version 3 adds one bounded visible-final
+recovery, retains the same ten-cell plan, and remains within the authorized
+grader-call count.
 
 Run or resume all ten cells with:
 

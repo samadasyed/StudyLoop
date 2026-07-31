@@ -61,6 +61,123 @@ def response(
 
 
 class RunExamTest(TestCase):
+    def test_second_empty_final_response_fails_and_is_preserved(self) -> None:
+        empty_final = response(
+            continuation_items=[
+                {
+                    "type": "ollama_message",
+                    "message": {
+                        "role": "assistant",
+                        "content": "",
+                    },
+                    "call_ids": [],
+                    "call_names": [],
+                    "tool_protocol": "json_action",
+                }
+            ],
+            requires_followup=True,
+            followup_reason="empty_final",
+        )
+        answer_client = FakeClient(
+            "fake-answer-model",
+            [empty_final, empty_final],
+        )
+        grader_client = FakeClient("unused-grader", [])
+        with TemporaryDirectory() as directory:
+            output_root = Path(directory) / "results"
+            settings = RunSettings(
+                dataset_path=FIXTURES / "studybench.jsonl",
+                repository_path=FIXTURES / "repo",
+                output_root=output_root,
+                model=answer_client.model,
+                grader_model=grader_client.model,
+                expected_repository_commit=None,
+                expected_dataset_revision=None,
+            )
+            with self.assertRaisesRegex(
+                RuntimeError, "no visible response after the allowed follow-up"
+            ):
+                execute(
+                    settings,
+                    answer_client=answer_client,
+                    grader_client=grader_client,
+                )
+            trajectory = next((output_root / "raw").glob("*.jsonl"))
+            events = [
+                json.loads(line)["event"]
+                for line in trajectory.read_text(encoding="utf-8").splitlines()
+            ]
+        self.assertEqual(len(answer_client.calls), 2)
+        self.assertEqual(events[-1], "run_failed")
+
+    def test_empty_final_response_gets_one_plain_text_followup(self) -> None:
+        answer_client = FakeClient(
+            "fake-answer-model",
+            [
+                response(
+                    continuation_items=[
+                        {
+                            "type": "ollama_message",
+                            "message": {
+                                "role": "assistant",
+                                "content": "",
+                            },
+                            "call_ids": [],
+                            "call_names": [],
+                            "tool_protocol": "json_action",
+                        }
+                    ],
+                    requires_followup=True,
+                    followup_reason="empty_final",
+                ),
+                response(text="Call `answer()`; it returns 42."),
+            ],
+        )
+        grader_client = FakeClient(
+            "fake-grader-model",
+            [
+                response(
+                    text=json.dumps(
+                        {
+                            "claims": [
+                                {
+                                    "claim_id": "c1",
+                                    "satisfied": True,
+                                    "reason": "Correct call.",
+                                },
+                                {
+                                    "claim_id": "c2",
+                                    "satisfied": True,
+                                    "reason": "Correct value.",
+                                },
+                            ]
+                        }
+                    )
+                )
+            ],
+        )
+        with TemporaryDirectory() as directory:
+            settings = RunSettings(
+                dataset_path=FIXTURES / "studybench.jsonl",
+                repository_path=FIXTURES / "repo",
+                output_root=Path(directory) / "results",
+                model=answer_client.model,
+                grader_model=grader_client.model,
+                expected_repository_commit=None,
+                expected_dataset_revision=None,
+            )
+            record = execute(
+                settings,
+                answer_client=answer_client,
+                grader_client=grader_client,
+            )[0]
+        self.assertEqual(record.score_lenient, 100.0)
+        self.assertEqual(len(answer_client.calls), 2)
+        self.assertIn(
+            {"type": "ollama_control", "thinking": False},
+            answer_client.calls[1]["input_items"],
+        )
+
     def test_embedded_final_signal_still_uses_plain_text_followup(self) -> None:
         answer_client = FakeClient(
             "fake-answer-model",

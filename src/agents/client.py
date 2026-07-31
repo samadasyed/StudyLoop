@@ -273,7 +273,17 @@ class OllamaChatClient:
             thinking = message.get("thinking", "")
             if not isinstance(content, str) or not isinstance(thinking, str):
                 raise OllamaError("Ollama assistant content/thinking must be text")
-            if not content.strip() and thinking.strip() and request_thinking:
+            if not content.strip() and (
+                (thinking.strip() and request_thinking) or not tool_names
+            ):
+                if thinking.strip() and request_thinking:
+                    followup_reason = (
+                        "thinking_without_action"
+                        if tool_names
+                        else "thinking_without_final"
+                    )
+                else:
+                    followup_reason = "empty_final"
                 return ModelResponse(
                     output_text="",
                     output_items=[],
@@ -295,11 +305,7 @@ class OllamaChatClient:
                     ],
                     thinking_text=thinking,
                     requires_followup=True,
-                    followup_reason=(
-                        "thinking_without_action"
-                        if tool_names
-                        else "thinking_without_final"
-                    ),
+                    followup_reason=followup_reason,
                 )
             if tool_names:
                 action = _parse_ollama_action(content)

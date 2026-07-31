@@ -125,6 +125,12 @@ non-empty final-action argument shapes still fail. This narrow compatibility
 rule preserves the tool-free final-answer protocol rather than silently scoring
 text produced in the wrong channel.
 
+If Ollama reports a completed tool-free final response but exposes neither
+assistant text nor a usable thinking trace, the harness logs and counts the raw
+response, then makes one fixed follow-up request for the visible plain-text
+answer with thinking disabled. A second empty response fails and preserves the
+trajectory. This recovery does not add a repository tool call.
+
 ## Fixed grader
 
 The judge configuration is:

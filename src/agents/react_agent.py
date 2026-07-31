@@ -11,7 +11,7 @@ from src.models import ToolCallRecord
 
 
 EventSink = Callable[[str, dict[str, Any]], None]
-ACTION_FOLLOWUP_LIMIT = 1
+VISIBLE_RESPONSE_FOLLOWUP_LIMIT = 1
 ACTION_FOLLOWUP_PROMPT = (
     "Your previous turn contained thinking but no repository action. "
     "Return the required JSON action now."
@@ -54,7 +54,7 @@ def run_agent(
     for iteration in range(max_tool_iterations + 1):
         available_tools = tools.schemas if iteration < max_tool_iterations else None
         followup_count = 0
-        thinking_followup_count = 0
+        visible_response_followup_count = 0
         disable_thinking_for_followup = False
         while True:
             request_items = input_items
@@ -120,12 +120,15 @@ def run_agent(
                 followup_prompt = FINAL_FOLLOWUP_PROMPT
                 disable_thinking_for_followup = False
             else:
-                if thinking_followup_count >= ACTION_FOLLOWUP_LIMIT:
+                if (
+                    visible_response_followup_count
+                    >= VISIBLE_RESPONSE_FOLLOWUP_LIMIT
+                ):
                     raise RuntimeError(
-                        "Model returned thinking without a visible response after "
-                        "the allowed follow-up"
+                        "Model returned no visible response after the allowed "
+                        "follow-up"
                     )
-                thinking_followup_count += 1
+                visible_response_followup_count += 1
                 disable_thinking_for_followup = True
                 followup_prompt = (
                     ACTION_FOLLOWUP_PROMPT
