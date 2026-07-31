@@ -163,9 +163,10 @@ compute observations, is recorded in
 [`docs/PILOT_RESULTS.md`](docs/PILOT_RESULTS.md). It is an engineering result,
 not a benchmark conclusion.
 
-The next frozen engineering check is the resumable five-question paired Base
-pilot in
-[`docs/FIVE_QUESTION_PILOT.md`](docs/FIVE_QUESTION_PILOT.md).
+The five-question paired Base pilot protocol is in
+[`docs/FIVE_QUESTION_PILOT.md`](docs/FIVE_QUESTION_PILOT.md), and its completed
+v3 results are reported in
+[`docs/DAY2_RESULTS.md`](docs/DAY2_RESULTS.md).
 
 Run the first milestone:
 

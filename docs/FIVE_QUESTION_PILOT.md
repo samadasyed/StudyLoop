@@ -1,7 +1,7 @@
 # Five-question Base pilot protocol
 
 Status: versions 1 and 2 stopped after preserved model/protocol failures;
-version 3 is frozen before execution.
+version 3 completed all ten cells.
 
 ## Purpose
 
@@ -114,7 +114,10 @@ UV_CACHE_DIR=/tmp/studyloop-uv-cache \
 The environment file is ignored and its values are never placed in the pilot
 checkpoint or trajectory metadata.
 
-## Planned analysis
+The completed results and claim audit are reported in
+[DAY2_RESULTS.md](DAY2_RESULTS.md).
+
+## Analysis
 
 For each question, report the thinking-on minus thinking-off difference in
 lenient and strict score. Also report generated tokens, cumulative input tokens,

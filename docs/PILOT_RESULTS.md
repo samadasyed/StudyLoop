@@ -3,6 +3,9 @@
 Status: completed one-question engineering pilot; not an inferential benchmark
 result.
 
+Subsequent five-question paired results are reported separately in
+[DAY2_RESULTS.md](DAY2_RESULTS.md).
+
 ## The simple version
 
 On Day 1, we built and tested the first working slice of StudyLoop:
