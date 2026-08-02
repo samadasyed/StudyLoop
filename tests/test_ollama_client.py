@@ -328,6 +328,48 @@ class OllamaChatClientTest(TestCase):
             {"action": "final", "tool_name": "", "arguments": {}},
         )
 
+    def test_final_signal_discards_embedded_guide_before_followup(self) -> None:
+        raw_content = json.dumps(
+            {
+                "action": "final",
+                "tool_name": "",
+                "arguments": {"guide": "Do not use this embedded guide."},
+            }
+        )
+        requester = FakeRequester(
+            [
+                {
+                    "message": {
+                        "role": "assistant",
+                        "content": raw_content,
+                    },
+                    "done": True,
+                }
+            ]
+        )
+        response = client(requester).create_response(
+            instructions="Use source.",
+            input_items=[{"role": "user", "content": "Write a guide."}],
+            tools=[
+                {
+                    "type": "function",
+                    "name": "glob",
+                    "description": "List files.",
+                    "parameters": {"type": "object"},
+                }
+            ],
+        )
+        self.assertTrue(response.requires_followup)
+        self.assertEqual(
+            response.followup_reason,
+            "final_signal_with_discarded_content",
+        )
+        continuation = response.continuation_items[0]
+        self.assertEqual(
+            json.loads(continuation["message"]["content"]),
+            {"action": "final", "tool_name": "", "arguments": {}},
+        )
+
     def test_final_signal_rejects_other_nonempty_arguments(self) -> None:
         requester = FakeRequester(
             [

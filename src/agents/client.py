@@ -555,10 +555,19 @@ def _parse_ollama_action(content: str) -> dict[str, Any]:
     elif tool_name:
         raise OllamaError("Ollama final action fields are inconsistent")
     elif arguments:
-        embedded_content = arguments.get("content")
+        embedded_key = next(
+            (
+                key
+                for key in ("content", "guide")
+                if set(arguments) == {key}
+            ),
+            None,
+        )
+        embedded_content = (
+            arguments.get(embedded_key) if embedded_key is not None else None
+        )
         if (
-            set(arguments) == {"content"}
-            and isinstance(embedded_content, str)
+            isinstance(embedded_content, str)
             and embedded_content.strip()
         ):
             return {
