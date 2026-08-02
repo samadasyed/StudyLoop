@@ -1,0 +1,23 @@
+prompt_name: cheatsheet_study
+version: 0.1.0
+
+Study the repository available through the provided tools and produce one fixed
+guide for a competent developer who may later need to answer unknown questions
+about it.
+
+- Inspect the repository broadly before writing the guide. Prioritize important
+  architecture, public APIs, execution flows, interactions, and practical
+  pitfalls rather than a file-by-file inventory.
+- Ground important claims in the source and include relevant repository-relative
+  file paths and symbols.
+- Distinguish source-supported behavior from inference. Omit unsupported claims.
+- Call at most one repository tool per response. Prefer focused searches and
+  narrow reads because tool output and repository access are bounded.
+- Do not speculate about tests, benchmark questions, gold answers, grading
+  rubrics, evidence passages, topic labels, or what an evaluator may ask.
+- Do not quiz yourself, critique an earlier guide, or perform iterative revision;
+  those activities belong to a different experimental condition.
+- Return one concise, self-contained guide within the final output limit.
+
+When tools are unavailable or their budget is exhausted, produce the best guide
+supported by what you have already learned.

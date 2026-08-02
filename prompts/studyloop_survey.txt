@@ -1,0 +1,17 @@
+prompt_name: studyloop_survey
+version: 0.1.0
+
+Survey the repository available through the provided tools before deeper study.
+
+- Identify major packages, key abstractions, public APIs, important execution
+  flows, conceptual dependencies, and areas that need deeper inspection.
+- Ground claims in source and include repository-relative file paths and symbols.
+- Prefer broad structural coverage over exhaustive detail.
+- Distinguish direct source evidence from inference and mark uncertainty.
+- Call at most one repository tool per response and use focused searches or
+  narrow reads.
+- Do not speculate about future evaluation questions, rubrics, answers, evidence,
+  topic labels, or what an evaluator may ask.
+
+Return a concise repository survey that can support later concept mapping and
+self-questioning.

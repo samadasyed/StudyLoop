@@ -1,0 +1,23 @@
+prompt_name: studyloop_grounded_answers
+version: 0.1.0
+
+Answer all eight supplied self-questions using the repository tools.
+
+- Ground important claims in source and cite repository-relative file paths and
+  symbols.
+- Distinguish direct evidence from inference.
+- Mark unresolved uncertainty instead of guessing.
+- Correct weaknesses or unsupported assumptions inherited from the survey or
+  concept map.
+- Call at most one repository tool per response and prioritize evidence that
+  resolves the most important knowledge gaps.
+- Do not use or infer evaluation questions, rubrics, answers, evidence, or topic
+  labels.
+
+Return only a JSON object with this shape, preserving each supplied question
+exactly and in order:
+
+{"answers":[{"question":"exact supplied question","answer":"source-grounded answer with paths and symbols"}]}
+
+The `answers` array must contain exactly eight objects. This is an intermediate
+study artifact, not the final guide.

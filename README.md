@@ -26,14 +26,17 @@ benchmark submission.
 | Base evaluation harness | Implemented and tested |
 | Evaluation thinking on/off | Implemented as a separate factor |
 | Resumable five-question Base pilot | Completed |
-| Cheatsheet | Next implementation milestone |
-| StudyLoop | Planned after Cheatsheet |
-| Full 30-question experiment | Not run |
+| Cheatsheet harness | Implemented and tested offline |
+| StudyLoop harness | Implemented and tested offline |
+| Resumable 30-cell joint Search-5 runner | Implemented and tested offline |
+| Frozen study guides | Not generated yet |
+| Joint five-question pilot / full experiment | Not run |
 
-The Base harness passes 35 offline tests. It pins the model and data revisions,
-keeps Ollama on a loopback-only connection, confines repository tools to the
-target checkout, preserves raw failures, and records model, prompt, token,
-tool, file, runtime, and grader metadata.
+The full offline suite passes 62 tests, including all 35 pre-existing Base
+tests. The harness pins the model and data revisions, keeps Ollama on a
+loopback-only connection, confines repository tools to the target checkout,
+preserves raw failures, and records model, prompt, token, tool, file, runtime,
+and grader metadata.
 
 ## Provider separation
 
@@ -193,9 +196,107 @@ Live commands require the private Ollama tunnel and make paid OpenAI grading
 calls. The pilot has already completed; rerun it only when intentionally
 reproducing that engineering result.
 
+## Generate and use the study guides
+
+The Cheatsheet implementation is deliberately split into two steps. Guide
+generation has no dataset argument and cannot load StudyBench items:
+
+```bash
+uv run python -m src.studying.cheatsheet
+```
+
+This uses Gemma with thinking disabled, allows at most 20 root-confined
+repository tool calls, and rejects a final guide over 2,048 generated tokens.
+It writes the raw study trajectory before validation and stores the valid frozen
+guide under `results/studies/cheatsheet/`. Both locations are ignored generated
+state. The command is long-running because it uses the private Ollama model; do
+not run it casually.
+
+StudyLoop uses the same ceilings but runs a fixed six-stage process:
+
+```text
+survey (5 tools)
+→ concept map (no tools)
+→ 8 self-questions (no tools)
+→ grounded answers (12 tools)
+→ critique (3 tools)
+→ final revision (no tools)
+```
+
+Generate its frozen guide with:
+
+```bash
+uv run python -m src.studying.studyloop
+```
+
+Every stage, intermediate artifact, prompt hash, model response, token count,
+tool call, file read, recovery, and runtime is retained in ignored generated
+state. Only the final revised guide is injected during evaluation.
+
+After generation, pass the exact artifact to every Cheatsheet evaluation cell:
+
+```bash
+uv run python -m src.evaluation.run_exam \
+  --condition cheatsheet \
+  --guide-path results/studies/cheatsheet/<study-id>.json \
+  --question-limit 1 \
+  --max-tool-iterations 5
+```
+
+Use the equivalent command for StudyLoop:
+
+```bash
+uv run python -m src.evaluation.run_exam \
+  --condition studyloop \
+  --guide-path results/studies/studyloop/<study-id>.json \
+  --question-limit 1 \
+  --max-tool-iterations 5
+```
+
+Evaluation revalidates the guide hash and provenance before loading benchmark
+items. It records the same guide hash in each raw completed-run record. The
+evaluation command makes paid OpenAI grading calls.
+
+## Run the joint five-question pilot
+
+The official next live milestone has one resumable entry point:
+
+```bash
+set -a
+source .env
+set +a
+
+UV_CACHE_DIR=/tmp/studyloop-uv-cache \
+  uv run python -m src.evaluation.run_joint_pilot
+```
+
+Run this only from a clean committed harness revision. It first performs a
+no-cost preflight, then generates and hashes the Cheatsheet guide followed by
+the StudyLoop guide. Only after both guides pass provenance validation does it
+load the five fixed StudyBench items and execute the preregistered 30-cell
+Search-5 order. The evaluation phase makes exactly 30 Gemma answer runs and 30
+paid OpenAI grading calls when completed without retries. The two guide runs
+are additional long-running Gemma inference.
+
+All joint-pilot state is isolated under:
+
+```text
+results/pilots/joint-search5-five-question-v1/
+├── state.json
+├── raw/
+├── scores.csv
+└── studies/
+```
+
+The checkpoint records the committed harness revision, exact cell order, guide
+artifact and content hashes, attempts, and completed trajectories. Re-run the
+same command after an interruption; it validates existing guide hashes and
+reconciles completed JSONL trajectories before continuing. It will not read or
+append the historical Base-pilot score table.
+
 ## Outputs
 
-A run writes:
+A standalone evaluation run writes:
 
 ```text
 results/raw/<run_id>.jsonl
@@ -236,10 +337,11 @@ uv run python -m unittest discover -s tests -v
 ## Repository map
 
 ```text
-prompts/                 versioned answer and grading prompts
+prompts/                 versioned study, answer, and grading prompts
 src/agents/              provider clients, tool protocol, and agent loop
 src/diagnostics/         context-capacity diagnostic
 src/evaluation/          dataset adapter, grader, exam runner, and pilot runner
+src/studying/            frozen-guide contracts and study-condition generators
 src/logging/             JSONL trajectory and CSV score writers
 tests/                   offline acceptance and regression tests
 docs/                    protocol, compute notes, pilot plans, and results
@@ -247,7 +349,8 @@ docs/                    protocol, compute notes, pilot plans, and results
 
 ## Research limitations
 
-- Cheatsheet and StudyLoop are not implemented yet.
+- Both study-condition harnesses are implemented, but the real frozen guides
+  and joint pilot have not been run. The joint runner is offline-tested only.
 - The completed pilot used five non-random questions from one topic cluster.
 - The answerer is a quantized 12B model on constrained local hardware.
 - Thinking roughly doubled runtime in the pilot and did not reliably improve

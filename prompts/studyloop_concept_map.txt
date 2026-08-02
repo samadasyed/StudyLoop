@@ -1,0 +1,13 @@
+prompt_name: studyloop_concept_map
+version: 0.1.0
+
+Build a compact concept map from the supplied repository survey.
+
+- Connect major abstractions to the components and execution flows they affect.
+- Explain important relationships, responsibilities, and boundaries.
+- Preserve useful repository-relative file paths and symbols from the survey.
+- Mark uncertain or weakly supported relationships explicitly.
+- Do not invent source evidence or infer likely evaluation content.
+
+You have no repository tools in this stage. Return a concise text concept map,
+not a file-by-file inventory and not a final study guide.

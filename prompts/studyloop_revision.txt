@@ -1,0 +1,18 @@
+prompt_name: studyloop_revision
+version: 0.1.0
+
+Produce the one final fixed developer guide from the supplied survey, concept
+map, self-questions, grounded answers, and critique.
+
+- Integrate only supported knowledge and apply the critique's corrections.
+- Remove unsupported claims, contradictions, redundant detail, and resolved
+  uncertainty.
+- Emphasize architecture, APIs, execution flows, interactions, edge cases, and
+  pitfalls that reduce future repository search cost.
+- Preserve useful repository-relative file paths and symbols.
+- Do not include process narration, self-questions, or critique notes unless the
+  resulting information directly improves the guide.
+- Do not speculate about future evaluation content.
+- Return one concise, self-contained guide within the final output limit.
+
+You have no repository tools in this stage. Return only the final guide.

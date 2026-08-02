@@ -1,7 +1,8 @@
 # StudyLoop experiment protocol
 
-Status: frozen through the completed five-question Base v3 engineering pilot.
-Base is implemented; Cheatsheet and StudyLoop remain planned work.
+Status: frozen through the completed five-question Base v3 engineering pilot
+and the offline-tested joint-pilot runner. Base, Cheatsheet, and StudyLoop are
+implemented, but no real study guide or joint-pilot cell has been generated.
 
 ## Research question
 
@@ -61,6 +62,11 @@ time. StudyLoop may use more intermediate generation than Cheatsheet by design,
 so every study-stage model call, token, tool call, file read, runtime, recovery,
 and intermediate artifact must be logged and reported separately.
 
+The frozen StudyLoop process generates exactly eight self-questions and divides
+its repository access into 5 survey calls, 12 grounded-answer calls, and 3
+critique calls. Concept mapping, self-question generation, and final revision
+are tool-free. Unused stage calls do not roll into another stage.
+
 Varying thinking during both guide generation and evaluation would confound two
 causal mechanisms. Study-time thinking is therefore reserved for a later
 ablation:
@@ -70,6 +76,41 @@ study method: Cheatsheet / StudyLoop
 study thinking: Off / On
 evaluation thinking: fixed
 ```
+
+## Frozen joint Search-5 pilot order
+
+The next engineering milestone is named
+`joint-search5-five-question-v1`. It uses the same five question IDs as the
+completed Base v3 engineering pilot, but writes to a new isolated output root;
+historical Base trajectories and score rows are not eligible for the joint
+comparison.
+
+Before the first dataset-backed evaluation cell, the runner must generate and
+hash the Cheatsheet guide and then the StudyLoop guide, in that order. Both
+guides must come from the same clean committed harness revision and must be
+reused unchanged across all applicable cells.
+
+For each question, the six condition/thinking pairs are a rotation of this
+fixed template:
+
+```text
+Base/off, Cheatsheet/on, StudyLoop/off,
+Base/on,  Cheatsheet/off, StudyLoop/on
+```
+
+The five questions use zero-based left-rotation offsets `0, 3, 1, 4, 2` in the
+already-frozen question order. This yields exactly one cell for every study
+method and evaluation-thinking combination per question, with 30 cells total.
+The checkpoint freezes the expanded order, harness commit, both guide hashes,
+attempts, and trajectory identities. Resume is allowed only when all frozen
+configuration and hashes still match.
+
+Before either long guide run, the joint runner validates the pinned repositories,
+Gemma model/digest and thinking capability, answerer settings, direct OpenAI
+grader settings, and credential presence. After both guides are ready—but
+before the first paid cell—it validates guide provenance and confirms all five
+question IDs in the pinned dataset. No OpenAI request is made during these
+preflights or guide generation.
 
 ## Evaluation-time compute
 

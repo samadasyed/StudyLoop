@@ -50,12 +50,20 @@ class RunSettings:
     expected_dataset_revision: str | None = STUDYBENCH_REVISION
     grader_api_key: str | None = None
     grader_base_url: str | None = None
+    guide_path: Path | None = None
 
     def validate(self, *, require_credentials: bool = True) -> None:
-        if self.condition != "base":
+        if self.condition not in {"base", "cheatsheet", "studyloop"}:
             raise ConfigurationError(
-                "Milestone 1 supports only condition='base'; study conditions are "
-                "intentionally not implemented yet."
+                "condition must be 'base', 'cheatsheet', or 'studyloop'"
+            )
+        if self.condition == "base" and self.guide_path is not None:
+            raise ConfigurationError("Base runs cannot receive a frozen guide")
+        if self.condition in {"cheatsheet", "studyloop"} and (
+            self.guide_path is None or not self.guide_path.is_file()
+        ):
+            raise ConfigurationError(
+                "Study-condition runs require an existing frozen guide file"
             )
         if self.question_limit < 1:
             raise ConfigurationError("question_limit must be at least 1")
@@ -98,6 +106,13 @@ class RunSettings:
             raise ConfigurationError(
                 "The frozen answerer model is "
                 f"{DEFAULT_OLLAMA_MODEL}; received {self.model}"
+            )
+        if (
+            require_credentials
+            and self.ollama_model_digest != DEFAULT_OLLAMA_MODEL_DIGEST
+        ):
+            raise ConfigurationError(
+                "Live runs require the frozen Gemma model digest"
             )
         if require_credentials and self.grader_model != DEFAULT_GRADER_MODEL:
             raise ConfigurationError(
@@ -200,6 +215,7 @@ def from_environment(
     ollama_context_length: int | None,
     ollama_max_output_tokens: int | None,
     max_tool_output_chars: int | None,
+    guide_path: Path | None = None,
 ) -> RunSettings:
     selected_model = (
         model
@@ -250,6 +266,7 @@ def from_environment(
             if max_tool_output_chars is not None
             else _env_int("STUDYLOOP_MAX_TOOL_OUTPUT_CHARS", 4_000)
         ),
+        guide_path=guide_path,
         grader_reasoning_effort=os.environ.get(
             "STUDYLOOP_GRADER_REASONING_EFFORT", "high"
         ),

@@ -1,0 +1,21 @@
+prompt_name: studyloop_self_questions
+version: 0.1.0
+
+Generate exactly eight questions that test whether the repository survey and
+concept map amount to genuine understanding.
+
+Collectively cover:
+
+- major abstractions and how they work;
+- interactions and execution flows;
+- correct public API usage;
+- design responsibilities or boundaries;
+- common failure modes and edge cases; and
+- distinctions between similar concepts.
+
+Derive every question only from the supplied survey and concept map. Do not
+speculate about future evaluation questions or use benchmark information.
+
+Return only a JSON object with this exact shape:
+
+{"questions":["question 1","question 2","question 3","question 4","question 5","question 6","question 7","question 8"]}

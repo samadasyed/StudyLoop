@@ -26,6 +26,7 @@ class AgentResult:
     answer: str
     input_tokens: int | None
     output_tokens: int | None
+    final_answer_output_tokens: int | None
     max_prompt_tokens: int | None
     thinking_output_chars: int
     tool_calls: list[ToolCallRecord]
@@ -159,6 +160,7 @@ def run_agent(
                 answer=answer,
                 input_tokens=input_tokens if has_input_usage else None,
                 output_tokens=output_tokens if has_output_usage else None,
+                final_answer_output_tokens=response.output_tokens,
                 max_prompt_tokens=max_prompt_tokens if has_input_usage else None,
                 thinking_output_chars=thinking_output_chars,
                 tool_calls=tool_records,

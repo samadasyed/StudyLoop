@@ -30,6 +30,12 @@ from src.evaluation.dataset import DatasetError, load_items
 from src.evaluation.grade import GradingError, grade_answer
 from src.logging.trajectory import TrajectoryLogger, append_score
 from src.models import RunRecord
+from src.studying.guides import (
+    FrozenGuide,
+    FrozenGuideError,
+    load_frozen_guide,
+    validate_guide_for_evaluation,
+)
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -49,6 +55,7 @@ def execute(
         "base_evaluation": sha256_text(base_prompt),
         "grading": sha256_text(grading_prompt),
     }
+    frozen_guide = _load_run_guide(settings)
     items = load_items(
         settings.dataset_path,
         limit=None if settings.question_ids else settings.question_limit,
@@ -77,6 +84,14 @@ def execute(
             "evaluation_thinking": settings.evaluation_thinking,
             "study_thinking": settings.study_thinking,
             "question_selection": list(settings.question_ids) or None,
+            "guide_sha256": (
+                frozen_guide.guide_sha256 if frozen_guide is not None else None
+            ),
+            "guide_provenance": (
+                asdict(frozen_guide.provenance)
+                if frozen_guide is not None
+                else None
+            ),
             "answerer_settings": {
                 "model_digest": settings.ollama_model_digest,
                 "base_url": settings.ollama_base_url,
@@ -116,7 +131,7 @@ def execute(
             )
             agent = run_agent(
                 client=answer_client,
-                question=item.question,
+                question=_evaluation_input(item.question, frozen_guide),
                 instructions=base_prompt,
                 tools=repository_tools,
                 max_tool_iterations=settings.max_tool_iterations,
@@ -180,7 +195,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Run the StudyLoop evaluation harness."
     )
-    parser.add_argument("--condition", choices=["base"], default="base")
+    parser.add_argument(
+        "--condition",
+        choices=["base", "cheatsheet", "studyloop"],
+        default="base",
+    )
     parser.add_argument("--question-limit", type=int, default=1)
     parser.add_argument(
         "--question-id",
@@ -213,6 +232,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--ollama-context-length", type=int)
     parser.add_argument("--ollama-max-output-tokens", type=int)
     parser.add_argument("--max-tool-output-chars", type=int)
+    parser.add_argument(
+        "--guide-path",
+        type=Path,
+        help="Existing frozen guide artifact required by study-condition runs.",
+    )
     return parser
 
 
@@ -232,6 +256,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         ollama_context_length=args.ollama_context_length,
         ollama_max_output_tokens=args.ollama_max_output_tokens,
         max_tool_output_chars=args.max_tool_output_chars,
+        guide_path=args.guide_path,
     )
     try:
         settings.validate(require_credentials=True)
@@ -265,6 +290,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (
         ConfigurationError,
         DatasetError,
+        FrozenGuideError,
         GradingError,
         OllamaError,
         RuntimeError,
@@ -272,6 +298,41 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     return 0
+
+
+def _load_run_guide(settings: RunSettings) -> FrozenGuide | None:
+    if settings.condition == "base":
+        return None
+    assert settings.guide_path is not None
+    guide = load_frozen_guide(settings.guide_path)
+    validate_guide_for_evaluation(
+        guide,
+        condition=settings.condition,
+        model=settings.model,
+        model_digest=settings.ollama_model_digest,
+        repository_commit=settings.expected_repository_commit,
+        context_length=settings.ollama_context_length,
+        temperature=settings.ollama_temperature,
+        seed=settings.ollama_seed,
+        max_tool_output_chars=settings.max_tool_output_chars,
+        max_output_tokens=settings.ollama_max_output_tokens,
+    )
+    return guide
+
+
+def _evaluation_input(question: str, guide: FrozenGuide | None) -> str:
+    if guide is None:
+        return question
+    return (
+        "Use the frozen pre-exam study guide below as optional context. "
+        "Ground the answer in repository source when tools are available.\n\n"
+        f"<frozen_study_guide sha256=\"{guide.guide_sha256}\">\n"
+        f"{guide.guide}\n"
+        "</frozen_study_guide>\n\n"
+        "<evaluation_question>\n"
+        f"{question}\n"
+        "</evaluation_question>"
+    )
 
 
 def _run_id(

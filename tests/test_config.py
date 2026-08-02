@@ -33,6 +33,12 @@ class RunSettingsTest(TestCase):
                 require_credentials=True
             )
 
+    def test_live_protocol_rejects_a_different_model_digest(self) -> None:
+        with self.assertRaisesRegex(ConfigurationError, "frozen Gemma model digest"):
+            settings(ollama_model_digest="different").validate(
+                require_credentials=True
+            )
+
     def test_ollama_endpoint_must_remain_loopback_only(self) -> None:
         with self.assertRaisesRegex(ConfigurationError, "loopback"):
             settings(ollama_base_url="http://0.0.0.0:11434").validate(
@@ -46,5 +52,15 @@ class RunSettingsTest(TestCase):
     def test_question_ids_must_be_unique(self) -> None:
         with self.assertRaisesRegex(ConfigurationError, "must be unique"):
             settings(question_ids=("one", "one")).validate(
+                require_credentials=True
+            )
+
+    def test_cheatsheet_requires_an_existing_frozen_guide(self) -> None:
+        with self.assertRaisesRegex(ConfigurationError, "frozen guide"):
+            settings(condition="cheatsheet").validate(require_credentials=True)
+
+    def test_base_rejects_a_frozen_guide(self) -> None:
+        with self.assertRaisesRegex(ConfigurationError, "Base runs"):
+            settings(guide_path=FIXTURES / "studybench.jsonl").validate(
                 require_credentials=True
             )
