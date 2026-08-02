@@ -370,6 +370,50 @@ class OllamaChatClientTest(TestCase):
             {"action": "final", "tool_name": "", "arguments": {}},
         )
 
+    def test_final_signal_discards_embedded_study_stage_before_followup(
+        self,
+    ) -> None:
+        for field in ("survey", "grounded_answers", "answers", "critique"):
+            with self.subTest(field=field):
+                requester = FakeRequester(
+                    [
+                        {
+                            "message": {
+                                "role": "assistant",
+                                "content": json.dumps(
+                                    {
+                                        "action": "final",
+                                        "tool_name": "",
+                                        "arguments": {
+                                            field: "Discard this embedded artifact."
+                                        },
+                                    }
+                                ),
+                            },
+                            "done": True,
+                        }
+                    ]
+                )
+                response = client(requester).create_response(
+                    instructions="Use source.",
+                    input_items=[
+                        {"role": "user", "content": "Complete the stage."}
+                    ],
+                    tools=[
+                        {
+                            "type": "function",
+                            "name": "glob",
+                            "description": "List files.",
+                            "parameters": {"type": "object"},
+                        }
+                    ],
+                )
+                self.assertTrue(response.requires_followup)
+                self.assertEqual(
+                    response.followup_reason,
+                    "final_signal_with_discarded_content",
+                )
+
     def test_final_signal_rejects_other_nonempty_arguments(self) -> None:
         requester = FakeRequester(
             [

@@ -558,7 +558,14 @@ def _parse_ollama_action(content: str) -> dict[str, Any]:
         embedded_key = next(
             (
                 key
-                for key in ("content", "guide")
+                for key in (
+                    "content",
+                    "guide",
+                    "survey",
+                    "grounded_answers",
+                    "answers",
+                    "critique",
+                )
                 if set(arguments) == {key}
             ),
             None,
