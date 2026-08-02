@@ -286,19 +286,71 @@ class OllamaChatClientTest(TestCase):
         self.assertEqual(response.output_text, "")
 
     def test_final_signal_discards_embedded_answer_before_followup(self) -> None:
-        raw_content = json.dumps(
+        for field in ("content", "answer"):
+            with self.subTest(field=field):
+                raw_content = json.dumps(
+                    {
+                        "action": "final",
+                        "tool_name": "",
+                        "arguments": {
+                            field: "A long answer in the wrong field."
+                        },
+                    }
+                )
+                requester = FakeRequester(
+                    [
+                        {
+                            "message": {
+                                "role": "assistant",
+                                "content": raw_content,
+                            },
+                            "done": True,
+                        }
+                    ]
+                )
+                response = client(requester).create_response(
+                    instructions="Use source.",
+                    input_items=[
+                        {"role": "user", "content": "What does it return?"}
+                    ],
+                    tools=[
+                        {
+                            "type": "function",
+                            "name": "glob",
+                            "description": "List files.",
+                            "parameters": {"type": "object"},
+                        }
+                    ],
+                )
+                self.assertTrue(response.requires_followup)
+                self.assertEqual(
+                    response.followup_reason,
+                    "final_signal_with_discarded_content",
+                )
+                self.assertEqual(response.raw["message"]["content"], raw_content)
+                continuation = response.continuation_items[0]
+                self.assertEqual(
+                    json.loads(continuation["message"]["content"]),
+                    {"action": "final", "tool_name": "", "arguments": {}},
+                )
+
+    def test_plain_text_action_is_discarded_but_malformed_json_is_rejected(
+        self,
+    ) -> None:
+        tools = [
             {
-                "action": "final",
-                "tool_name": "",
-                "arguments": {"content": "A long answer in the wrong field."},
+                "type": "function",
+                "name": "glob",
+                "description": "List files.",
+                "parameters": {"type": "object"},
             }
-        )
+        ]
         requester = FakeRequester(
             [
                 {
                     "message": {
                         "role": "assistant",
-                        "content": raw_content,
+                        "content": "Call the public API and return the result.",
                     },
                     "done": True,
                 }
@@ -307,26 +359,35 @@ class OllamaChatClientTest(TestCase):
         response = client(requester).create_response(
             instructions="Use source.",
             input_items=[{"role": "user", "content": "What does it return?"}],
-            tools=[
-                {
-                    "type": "function",
-                    "name": "glob",
-                    "description": "List files.",
-                    "parameters": {"type": "object"},
-                }
-            ],
+            tools=tools,
         )
         self.assertTrue(response.requires_followup)
         self.assertEqual(
             response.followup_reason,
             "final_signal_with_discarded_content",
         )
-        self.assertEqual(response.raw["message"]["content"], raw_content)
-        continuation = response.continuation_items[0]
-        self.assertEqual(
-            json.loads(continuation["message"]["content"]),
-            {"action": "final", "tool_name": "", "arguments": {}},
+
+        malformed = FakeRequester(
+            [
+                {
+                    "message": {
+                        "role": "assistant",
+                        "content": '{"action": "final"',
+                    },
+                    "done": True,
+                }
+            ]
         )
+        with self.assertRaisesRegex(
+            OllamaResponseError, "invalid JSON action"
+        ):
+            client(malformed).create_response(
+                instructions="Use source.",
+                input_items=[
+                    {"role": "user", "content": "What does it return?"}
+                ],
+                tools=tools,
+            )
 
     def test_final_signal_discards_embedded_guide_before_followup(self) -> None:
         raw_content = json.dumps(

@@ -536,6 +536,14 @@ def _parse_ollama_action(content: str) -> dict[str, Any]:
     try:
         action = json.loads(content)
     except json.JSONDecodeError as exc:
+        stripped = content.strip()
+        if stripped and not stripped.startswith(("{", "[")):
+            return {
+                "action": "final",
+                "tool_name": "",
+                "arguments": {},
+                "_discarded_final_content": True,
+            }
         raise OllamaError("Ollama returned an invalid JSON action") from exc
     if not isinstance(action, dict):
         raise OllamaError("Ollama action must be a JSON object")
@@ -560,6 +568,7 @@ def _parse_ollama_action(content: str) -> dict[str, Any]:
                 key
                 for key in (
                     "content",
+                    "answer",
                     "guide",
                     "survey",
                     "grounded_answers",
