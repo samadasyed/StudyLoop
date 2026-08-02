@@ -162,6 +162,29 @@ def grading_response() -> ModelResponse:
 
 
 class StudyLoopGenerationTest(TestCase):
+    def test_structured_stages_accept_one_complete_json_code_fence(self) -> None:
+        questions_text = json.dumps(QUESTIONS, indent=2)
+        parsed_questions = studyloop_module._parse_self_questions(
+            f"```json\n{questions_text}\n```"
+        )
+        self.assertEqual(parsed_questions, tuple(QUESTIONS["questions"]))
+
+        answers = {
+            "answers": [
+                {"question": question, "answer": f"Answer {index}."}
+                for index, question in enumerate(parsed_questions, start=1)
+            ]
+        }
+        parsed_answers = studyloop_module._parse_grounded_answers(
+            f"```json\n{json.dumps(answers, indent=2)}\n```",
+            parsed_questions,
+        )
+        self.assertEqual(len(parsed_answers), 8)
+        with self.assertRaisesRegex(FrozenGuideError, "complete json code fence"):
+            studyloop_module._parse_self_questions(
+                f"```json\n{questions_text}"
+            )
+
     def test_fixed_pipeline_records_every_stage_and_source_use(self) -> None:
         client = FakeClient("fake-gemma", successful_responses())
         with TemporaryDirectory() as directory:

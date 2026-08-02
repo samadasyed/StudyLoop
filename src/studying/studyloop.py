@@ -461,10 +461,7 @@ def _run_stage(
 
 
 def _parse_self_questions(text: str) -> tuple[str, ...]:
-    try:
-        payload = json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise FrozenGuideError("Self-questions must be valid JSON") from exc
+    payload = _parse_stage_json(text, label="Self-questions")
     if not isinstance(payload, dict) or set(payload) != {"questions"}:
         raise FrozenGuideError(
             "Self-questions must contain only the questions field"
@@ -483,10 +480,7 @@ def _parse_self_questions(text: str) -> tuple[str, ...]:
 def _parse_grounded_answers(
     text: str, expected_questions: tuple[str, ...]
 ) -> tuple[str, ...]:
-    try:
-        payload = json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise FrozenGuideError("Grounded answers must be valid JSON") from exc
+    payload = _parse_stage_json(text, label="Grounded answers")
     if not isinstance(payload, dict) or set(payload) != {"answers"}:
         raise FrozenGuideError("Grounded answers must contain only answers")
     answers = payload["answers"]
@@ -512,6 +506,25 @@ def _parse_grounded_answers(
             "Grounded answers must preserve all self-questions in order"
         )
     return tuple(normalized_answers)
+
+
+def _parse_stage_json(text: str, *, label: str) -> Any:
+    candidate = text.strip()
+    if candidate.startswith("```") or candidate.endswith("```"):
+        lines = candidate.splitlines()
+        if (
+            len(lines) < 3
+            or lines[0].strip() != "```json"
+            or lines[-1].strip() != "```"
+        ):
+            raise FrozenGuideError(
+                f"{label} must be valid JSON or one complete json code fence"
+            )
+        candidate = "\n".join(lines[1:-1]).strip()
+    try:
+        return json.loads(candidate)
+    except json.JSONDecodeError as exc:
+        raise FrozenGuideError(f"{label} must be valid JSON") from exc
 
 
 def _artifact_input(**artifacts: str) -> str:
