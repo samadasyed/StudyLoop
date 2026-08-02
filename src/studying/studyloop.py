@@ -65,6 +65,10 @@ SURVEY_REQUEST = (
     "Inspect the available repository and produce the source-grounded survey "
     "described in the instructions."
 )
+GROUNDED_ANSWERS_FINAL_FOLLOWUP = (
+    "Return only the complete raw JSON object required by the grounded-answer "
+    "stage instructions. Do not use Markdown fences or explanatory prose."
+)
 
 
 @dataclass(frozen=True)
@@ -255,6 +259,7 @@ def generate_studyloop_guide(
             output_validator=lambda text: _parse_grounded_answers(
                 text, questions
             ),
+            final_followup_prompt=GROUNDED_ANSWERS_FINAL_FOLLOWUP,
         )
         stages.append(grounded_answers)
 
@@ -378,6 +383,7 @@ def _run_stage(
     logger: TrajectoryLogger,
     output_validator: Callable[[str], Any] | None = None,
     max_final_tokens: int | None = None,
+    final_followup_prompt: str | None = None,
 ) -> FrozenStudyStage:
     stage_started = time.monotonic()
     stage_recoveries: list[str] = []
@@ -396,6 +402,9 @@ def _run_stage(
             stage_recoveries.append(str(payload.get("reason", "unknown")))
 
     try:
+        run_arguments: dict[str, Any] = {}
+        if final_followup_prompt is not None:
+            run_arguments["final_followup_prompt"] = final_followup_prompt
         result = run_agent(
             client=client,
             question=question,
@@ -403,6 +412,7 @@ def _run_stage(
             tools=tools,
             max_tool_iterations=max_tool_calls,
             event_sink=record_event,
+            **run_arguments,
         )
         if (
             result.input_tokens is None

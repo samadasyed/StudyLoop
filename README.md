@@ -32,7 +32,7 @@ benchmark submission.
 | Frozen study guides | Not generated yet |
 | Joint five-question pilot / full experiment | Not run |
 
-The full offline suite passes 65 tests, including all 35 pre-existing Base
+The full offline suite passes 66 tests, including all 35 pre-existing Base
 tests. The harness pins the model and data revisions, keeps Ollama on a
 loopback-only connection, confines repository tools to the target checkout,
 preserves raw failures, and records model, prompt, token, tool, file, runtime,

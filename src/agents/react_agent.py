@@ -40,6 +40,7 @@ def run_agent(
     tools: RepositoryTools,
     max_tool_iterations: int,
     event_sink: EventSink,
+    final_followup_prompt: str = FINAL_FOLLOWUP_PROMPT,
 ) -> AgentResult:
     input_items: list[dict[str, Any]] = [
         {"role": "user", "content": question}
@@ -118,7 +119,7 @@ def run_agent(
                 "final_signal_with_discarded_content",
             }:
                 available_tools = None
-                followup_prompt = FINAL_FOLLOWUP_PROMPT
+                followup_prompt = final_followup_prompt
                 disable_thinking_for_followup = False
             else:
                 if (
@@ -134,7 +135,7 @@ def run_agent(
                 followup_prompt = (
                     ACTION_FOLLOWUP_PROMPT
                     if available_tools
-                    else FINAL_FOLLOWUP_PROMPT
+                    else final_followup_prompt
                 )
             input_items.extend(response.continuation_items or [])
             input_items.append({"role": "user", "content": followup_prompt})

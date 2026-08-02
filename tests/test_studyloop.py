@@ -61,6 +61,8 @@ def response(
     input_tokens: int = 10,
     output_tokens: int = 5,
     continuation_items: list[dict] | None = None,
+    requires_followup: bool = False,
+    followup_reason: str | None = None,
 ) -> ModelResponse:
     items = outputs or []
     return ModelResponse(
@@ -70,6 +72,8 @@ def response(
         input_tokens=input_tokens,
         output_tokens=output_tokens,
         continuation_items=continuation_items,
+        requires_followup=requires_followup,
+        followup_reason=followup_reason,
     )
 
 
@@ -162,6 +166,48 @@ def grading_response() -> ModelResponse:
 
 
 class StudyLoopGenerationTest(TestCase):
+    def test_grounded_final_followup_reasserts_raw_json_contract(self) -> None:
+        responses = successful_responses()
+        responses.insert(
+            4,
+            response(
+                continuation_items=[
+                    {
+                        "type": "ollama_message",
+                        "message": {
+                            "role": "assistant",
+                            "content": json.dumps(
+                                {
+                                    "action": "final",
+                                    "tool_name": "",
+                                    "arguments": {},
+                                }
+                            ),
+                        },
+                        "call_ids": [],
+                        "call_names": [],
+                        "tool_protocol": "json_action",
+                    }
+                ],
+                requires_followup=True,
+                followup_reason="final_signal_with_discarded_content",
+            ),
+        )
+        client = FakeClient("fake-gemma", responses)
+        with TemporaryDirectory() as directory:
+            generate_studyloop_guide(
+                settings(Path(directory) / "results"), client=client
+            )
+        grounded_followup_items = client.calls[5]["input_items"]
+        self.assertTrue(
+            any(
+                "Return only the complete raw JSON object" in item.get(
+                    "content", ""
+                )
+                for item in grounded_followup_items
+            )
+        )
+
     def test_structured_stages_accept_one_complete_json_code_fence(self) -> None:
         questions_text = json.dumps(QUESTIONS, indent=2)
         parsed_questions = studyloop_module._parse_self_questions(
