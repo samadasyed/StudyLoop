@@ -26,11 +26,12 @@ benchmark submission.
 | Base evaluation harness | Implemented and tested |
 | Evaluation thinking on/off | Implemented as a separate factor |
 | Resumable five-question Base pilot | Completed |
-| Cheatsheet harness | Implemented and tested offline |
-| StudyLoop harness | Implemented and tested offline |
-| Resumable 30-cell joint Search-5 runner | Implemented and tested offline |
-| Frozen study guides | Not generated yet |
-| Joint five-question pilot / full experiment | Not run |
+| Cheatsheet harness | Implemented, tested, and run |
+| StudyLoop harness | Implemented, tested, and run |
+| Resumable 30-cell joint Search-5 runner | Completed |
+| Frozen study guides | Generated and audited |
+| Joint five-question Search-5 pilot | Completed and audited |
+| Full 30-question, multi-budget experiment | Not run |
 
 The full offline suite passes 67 tests, including all 35 pre-existing Base
 tests. The harness pins the model and data revisions, keeps Ollama on a
@@ -51,7 +52,7 @@ GPT-5.6 Sol grades the completed answer against grader-only benchmark data
 ```
 
 - `gemma4:12b-it-qat`, served privately through Ollama, performs all repository
-  work and answer generation. It will also perform all guide generation.
+  work, guide generation, and answer generation.
 - `gpt-5.6-sol`, called through the OpenAI Responses API, grades only the final
   completed answer.
 
@@ -114,6 +115,38 @@ This pilot validates the engineering path. It does not establish a general
 benefit from thinking or from any study method. See the complete
 [Day 2 results](docs/DAY2_RESULTS.md) and the earlier
 [Day 1 results](docs/PILOT_RESULTS.md).
+
+## Joint pilot result
+
+The completed joint Search-5 engineering pilot generated one frozen
+Cheatsheet, one frozen StudyLoop guide, and 30 evaluation trajectories:
+
+```text
+5 fixed questions x 3 study methods x 2 evaluation-thinking modes
+```
+
+All 30 cells completed on their first attempt. Mean lenient scores were:
+
+| Study method | Thinking off | Thinking on | Across both modes |
+| --- | ---: | ---: | ---: |
+| Base | 10.8 | 12.2 | 11.5 |
+| Cheatsheet | 12.2 | 29.0 | 20.6 |
+| StudyLoop | 19.6 | 16.2 | 17.9 |
+
+Every strict score was zero because every answer missed at least one core
+rubric claim. An audit independently recomputed all 30 scores without finding
+a scoring or serialization error.
+
+The strongest engineering finding is a study-treatment failure rather than a
+performance ranking. The successful Cheatsheet and StudyLoop runs each used
+only one broad repository `glob` and no source-file reads. Both resulting
+guides were generic, and neither contained the GEPA details needed by this
+narrow question cluster. The current study prompts should therefore not be
+scaled unchanged to the full experiment.
+
+See the complete [joint pilot results](docs/JOINT_PILOT_RESULTS.md) for paired
+descriptive effects, exact five-question resample intervals, compute, grader
+and trajectory audits, guide provenance, limitations, and the next gate.
 
 ## Requirements
 
@@ -257,9 +290,9 @@ Evaluation revalidates the guide hash and provenance before loading benchmark
 items. It records the same guide hash in each raw completed-run record. The
 evaluation command makes paid OpenAI grading calls.
 
-## Run the joint five-question pilot
+## Reproduce the joint five-question pilot
 
-The official next live milestone has one resumable entry point:
+The completed joint pilot has one resumable entry point:
 
 ```bash
 set -a
@@ -293,6 +326,9 @@ artifact and content hashes, attempts, and completed trajectories. Re-run the
 same command after an interruption; it validates existing guide hashes and
 reconciles completed JSONL trajectories before continuing. It will not read or
 append the historical Base-pilot score table.
+
+The official pilot has already completed. Do not delete its ignored checkpoint
+or rerun it unless intentionally reproducing the frozen engineering result.
 
 ## Outputs
 

@@ -1,8 +1,8 @@
 # StudyLoop experiment protocol
 
-Status: frozen through the completed five-question Base v3 engineering pilot
-and the offline-tested joint-pilot runner. Base, Cheatsheet, and StudyLoop are
-implemented, but no real study guide or joint-pilot cell has been generated.
+Status: frozen through the completed and audited five-question joint Search-5
+engineering pilot. Base, Cheatsheet, and StudyLoop all ran end to end; the full
+30-question, multi-budget experiment has not run.
 
 ## Research question
 
@@ -77,9 +77,9 @@ study thinking: Off / On
 evaluation thinking: fixed
 ```
 
-## Frozen joint Search-5 pilot order
+## Completed joint Search-5 pilot order
 
-The next engineering milestone is named
+The completed engineering milestone is named
 `joint-search5-five-question-v1`. It uses the same five question IDs as the
 completed Base v3 engineering pilot, but writes to a new isolated output root;
 historical Base trajectories and score rows are not eligible for the joint
@@ -111,6 +111,13 @@ grader settings, and credential presence. After both guides are ready—but
 before the first paid cell—it validates guide provenance and confirms all five
 question IDs in the pinned dataset. No OpenAI request is made during these
 preflights or guide generation.
+
+The official run completed all 30 cells on harness commit
+`e912560438fe65ede72fae0831b8916a2aa8011e`. Both guides were frozen and reused
+under one hash per condition, all evaluation cells completed on their first
+attempt, and all 30 expected grader calls produced valid structured decisions.
+The results, compute, strict-score audit, and weak study-treatment fidelity are
+reported in [JOINT_PILOT_RESULTS.md](JOINT_PILOT_RESULTS.md).
 
 ## Evaluation-time compute
 
@@ -171,12 +178,14 @@ preserves the trajectory. The policy is available in every cell but triggers
 only when the model produces this incomplete turn.
 
 If Gemma emits `action: "final"` with an empty `tool_name` but incorrectly puts
-a non-empty answer in the sole `arguments.content` field, the harness logs and
-counts the raw generation, discards that embedded text, normalizes the stored
-readiness signal, and requests the same separate plain-text final answer. Other
-non-empty final-action argument shapes still fail. This narrow compatibility
-rule preserves the tool-free final-answer protocol rather than silently scoring
-text produced in the wrong channel.
+non-empty text in a sole recognized stage/output argument (`content`, `answer`,
+`guide`, `survey`, `grounded_answers`, `answers`, or `critique`), the harness
+logs and counts the raw generation, discards that embedded text, normalizes the
+stored readiness signal, and requests the same separate plain-text final
+answer. A non-JSON action response that is non-empty plain text is treated the
+same way. Object- or array-like malformed JSON and unrecognized argument shapes
+still fail. This bounded compatibility rule preserves the tool-free final-answer
+protocol rather than silently scoring text produced in the wrong channel.
 
 If Ollama reports a completed tool-free final response but exposes neither
 assistant text nor a usable thinking trace, the harness logs and counts the raw
