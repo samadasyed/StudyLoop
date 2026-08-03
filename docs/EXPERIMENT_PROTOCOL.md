@@ -42,7 +42,15 @@ The full design contains 18 cells and 30 paired StudyBench questions:
 the study-method name. This supports estimates of the study-method main effect,
 the thinking main effect, and their interaction.
 
-## Fixed guide-generation policy
+## Frozen v1 guide-generation policy
+
+This section records the policy used by the completed v1 joint pilot. The
+study-treatment audit found that both successful guide runs met the mechanical
+limits without meaningfully reading repository source. The policy and prompts
+therefore remain frozen for interpreting v1, but they are not approved for the
+full experiment. Any treatment-fidelity revision must use a new version and
+output namespace as described in the
+[joint-pilot next gate](JOINT_PILOT_RESULTS.md#next-gate).
 
 The primary experiment fixes `study_thinking=false`.
 

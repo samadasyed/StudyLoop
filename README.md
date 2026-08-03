@@ -125,7 +125,8 @@ Cheatsheet, one frozen StudyLoop guide, and 30 evaluation trajectories:
 5 fixed questions x 3 study methods x 2 evaluation-thinking modes
 ```
 
-All 30 cells completed on their first attempt. Mean lenient scores were:
+All 30 cells completed on their first evaluation attempt. Mean lenient scores
+were:
 
 | Study method | Thinking off | Thinking on | Across both modes |
 | --- | ---: | ---: | ---: |
@@ -385,8 +386,10 @@ docs/                    protocol, compute notes, pilot plans, and results
 
 ## Research limitations
 
-- Both study-condition harnesses are implemented, but the real frozen guides
-  and joint pilot have not been run. The joint runner is offline-tested only.
+- The completed study runs satisfied the mechanical workflow but not the
+  intended source-grounding treatment: each successful guide run used one
+  broad `glob` and no source-file reads. The current prompts should not be
+  scaled unchanged.
 - The completed pilot used five non-random questions from one topic cluster.
 - The answerer is a quantized 12B model on constrained local hardware.
 - Thinking roughly doubled runtime in the pilot and did not reliably improve
@@ -402,8 +405,8 @@ docs/                    protocol, compute notes, pilot plans, and results
 - [Five-question pilot protocol](docs/FIVE_QUESTION_PILOT.md)
 - [Day 1 results](docs/PILOT_RESULTS.md)
 - [Day 2 results](docs/DAY2_RESULTS.md)
+- [Joint pilot results](docs/JOINT_PILOT_RESULTS.md)
 
 ## License
 
 StudyLoop is released under the [MIT License](LICENSE).
-Will switch to Apache 2.0 once experiments are finished.

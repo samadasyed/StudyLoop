@@ -172,7 +172,7 @@ The ten included run identifiers, in execution order, are:
 Raw trajectories, score rows, and pilot checkpoints remain local ignored
 research outputs and are intentionally not committed.
 
-## Decisions and next milestone
+## Historical decisions and subsequent milestone
 
 The post-pilot gate is resolved as follows:
 
@@ -184,8 +184,9 @@ The post-pilot gate is resolved as follows:
 3. Keep the grader and grading prompt unchanged rather than tuning them against
    this narrow pilot.
 
-The next engineering milestone is the Cheatsheet study path, followed by
-StudyLoop. Both will use Gemma only, study thinking off, at most 20 repository
-tool calls, and a 2,048-generated-token final guide. No paid grading is needed
-until both study paths pass their offline data-separation and guide-freezing
-tests.
+At the end of Day 2, the next engineering milestone was the Cheatsheet study
+path followed by StudyLoop. Both were specified to use Gemma only, study
+thinking off, at most 20 repository tool calls, and a 2,048-generated-token
+final guide. That milestone and its joint five-question run have since
+completed; the outcome and current gate are recorded in
+[JOINT_PILOT_RESULTS.md](JOINT_PILOT_RESULTS.md).

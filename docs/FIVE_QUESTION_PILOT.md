@@ -1,14 +1,16 @@
 # Five-question Base pilot protocol
 
-Status: versions 1 and 2 stopped after preserved model/protocol failures;
-version 3 completed all ten cells.
+Historical status: versions 1 and 2 stopped after preserved model/protocol
+failures; version 3 completed all ten cells. The later three-condition pilot is
+reported separately in [JOINT_PILOT_RESULTS.md](JOINT_PILOT_RESULTS.md).
 
 ## Purpose
 
 This is an engineering pilot of the Base/Search-5 condition, not a benchmark
-result. It tests whether the harness can complete repeated paired runs, whether
-the fixed grader produces useful score variation, and how evaluation thinking
-changes compute and retrieval behavior before Cheatsheet or StudyLoop is built.
+result. It tested whether the harness could complete repeated paired runs,
+whether the fixed grader produced useful score variation, and how evaluation
+thinking changed compute and retrieval behavior before Cheatsheet and StudyLoop
+were built.
 
 All five selected questions concern GEPA optimizer usage. They are the first five
 items in the pinned DSPy StudyBench file, selected by exact ID:
