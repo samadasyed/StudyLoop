@@ -11,6 +11,7 @@ from src.models import ToolCallRecord
 
 
 EventSink = Callable[[str, dict[str, Any]], None]
+ReadinessValidator = Callable[[list[ToolCallRecord]], str | None]
 VISIBLE_RESPONSE_FOLLOWUP_LIMIT = 1
 ACTION_FOLLOWUP_PROMPT = (
     "Your previous turn contained thinking but no repository action. "
@@ -41,6 +42,7 @@ def run_agent(
     max_tool_iterations: int,
     event_sink: EventSink,
     final_followup_prompt: str = FINAL_FOLLOWUP_PROMPT,
+    readiness_validator: ReadinessValidator | None = None,
 ) -> AgentResult:
     input_items: list[dict[str, Any]] = [
         {"role": "user", "content": question}
@@ -58,6 +60,7 @@ def run_agent(
         followup_count = 0
         visible_response_followup_count = 0
         disable_thinking_for_followup = False
+        readiness_rejections = 0
         while True:
             request_items = input_items
             if disable_thinking_for_followup:
@@ -118,6 +121,30 @@ def run_agent(
                 "final_signal",
                 "final_signal_with_discarded_content",
             }:
+                rejection = (
+                    readiness_validator(tool_records)
+                    if readiness_validator is not None
+                    else None
+                )
+                if rejection is not None:
+                    if readiness_rejections >= 1:
+                        raise RuntimeError(
+                            "Model repeated a final signal without satisfying "
+                            "the study readiness requirement"
+                        )
+                    readiness_rejections += 1
+                    input_items.extend(response.continuation_items or [])
+                    input_items.append({"role": "user", "content": rejection})
+                    followup_count += 1
+                    event_sink(
+                        "model_followup",
+                        {
+                            "iteration": iteration,
+                            "followup_count": followup_count,
+                            "reason": "study_readiness_requirement",
+                        },
+                    )
+                    continue
                 available_tools = None
                 followup_prompt = final_followup_prompt
                 disable_thinking_for_followup = False

@@ -21,6 +21,12 @@ Both Cheatsheet and StudyLoop must satisfy the same mechanical manipulation:
 3. Fail before freezing the guide if either requirement is unmet. Preserve the
    raw study trajectory and failure record.
 
+If a model emits its normal readiness signal before meeting the explicit-read
+minimum, the harness gives one fixed, condition-neutral reminder to continue
+with a new `read_file` action. A repeated premature readiness signal fails the
+attempt. This reminder consumes generation compute but no repository tool call;
+all resulting tokens and recovery metadata are retained.
+
 StudyLoop retains its fixed stage budgets (5 survey, 12 grounded answers,
 3 critique) and tool-free concept-map, self-question, and revision stages.
 Cheatsheet remains a single one-pass session. The prompts tell each method how

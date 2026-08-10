@@ -54,6 +54,24 @@ CHEATSHEET_STUDY_REQUEST = (
 CHEATSHEET_TOOL_CALL_LIMIT = STUDY_TOOL_CALL_LIMIT
 
 
+def _source_readiness(records: list[Any]) -> str | None:
+    paths = {
+        str(call.arguments.get("path"))
+        for call in records
+        if call.name == "read_file"
+        and call.error is None
+        and isinstance(call.arguments, dict)
+        and call.arguments.get("path")
+    }
+    if len(paths) >= 6:
+        return None
+    return (
+        "The source-grounded v2 treatment is not ready: you have explicitly "
+        f"read {len(paths)} of 6 required distinct files. Continue with a "
+        "read_file action for a new important source path; do not signal final."
+    )
+
+
 @dataclass(frozen=True)
 class CheatsheetSettings:
     repository_path: Path
@@ -191,6 +209,11 @@ def generate_cheatsheet(
             tools=repository_tools,
             max_tool_iterations=settings.max_tool_calls,
             event_sink=record_event,
+            readiness_validator=(
+                _source_readiness
+                if settings.require_source_grounding and require_frozen_model
+                else None
+            ),
         )
         if result.final_answer_output_tokens is None:
             raise FrozenGuideError(

@@ -213,6 +213,9 @@ def generate_studyloop_guide(
             settings=settings,
             client=client,
             logger=logger,
+            minimum_distinct_reads=(
+                2 if settings.require_source_grounding and require_frozen_model else 0
+            ),
         )
         stages.append(survey)
 
@@ -262,6 +265,9 @@ def generate_studyloop_guide(
                 text, questions
             ),
             final_followup_prompt=GROUNDED_ANSWERS_FINAL_FOLLOWUP,
+            minimum_distinct_reads=(
+                4 if settings.require_source_grounding and require_frozen_model else 0
+            ),
         )
         stages.append(grounded_answers)
 
@@ -391,6 +397,7 @@ def _run_stage(
     output_validator: Callable[[str], Any] | None = None,
     max_final_tokens: int | None = None,
     final_followup_prompt: str | None = None,
+    minimum_distinct_reads: int = 0,
 ) -> FrozenStudyStage:
     stage_started = time.monotonic()
     stage_recoveries: list[str] = []
@@ -412,6 +419,25 @@ def _run_stage(
         run_arguments: dict[str, Any] = {}
         if final_followup_prompt is not None:
             run_arguments["final_followup_prompt"] = final_followup_prompt
+        if minimum_distinct_reads:
+            def readiness(records: list[Any]) -> str | None:
+                paths = {
+                    str(call.arguments.get("path"))
+                    for call in records
+                    if call.name == "read_file"
+                    and call.error is None
+                    and isinstance(call.arguments, dict)
+                    and call.arguments.get("path")
+                }
+                if len(paths) >= minimum_distinct_reads:
+                    return None
+                return (
+                    f"This stage requires read_file on {minimum_distinct_reads} "
+                    f"distinct source files; only {len(paths)} are complete. "
+                    "Continue with read_file for a new important path."
+                )
+
+            run_arguments["readiness_validator"] = readiness
         result = run_agent(
             client=client,
             question=question,
