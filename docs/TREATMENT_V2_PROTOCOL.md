@@ -17,7 +17,8 @@ Both Cheatsheet and StudyLoop must satisfy the same mechanical manipulation:
 
 1. Make successful `read_file` calls for at least six distinct repository paths.
    Glob results and files scanned incidentally by grep do not qualify.
-2. Cite at least four of those explicitly read paths in the final frozen guide.
+2. Cite at least four of those explicitly read paths as exact slash-separated
+   repository-relative strings in the final frozen guide.
 3. Fail before freezing the guide if either requirement is unmet. Preserve the
    raw study trajectory and failure record.
 

@@ -52,6 +52,12 @@ CHEATSHEET_STUDY_REQUEST = (
     "described in the study instructions."
 )
 CHEATSHEET_TOOL_CALL_LIMIT = STUDY_TOOL_CALL_LIMIT
+CHEATSHEET_FINAL_FOLLOWUP = (
+    "Now provide the complete final guide as plain text. Do not wrap it in JSON. "
+    "The guide must contain at least four exact repository-relative path strings "
+    "copied from successful read_file results (for example, a/b.py, not a dotted "
+    "module name). This is required for the source-grounding audit."
+)
 
 
 def _source_readiness(records: list[Any]) -> str | None:
@@ -209,6 +215,7 @@ def generate_cheatsheet(
             tools=repository_tools,
             max_tool_iterations=settings.max_tool_calls,
             event_sink=record_event,
+            final_followup_prompt=CHEATSHEET_FINAL_FOLLOWUP,
             readiness_validator=(
                 _source_readiness
                 if settings.require_source_grounding and require_frozen_model

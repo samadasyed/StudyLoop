@@ -15,7 +15,9 @@ about it.
   reads. Cover multiple important packages or subsystems rather than repeatedly
   reading one area.
 - Cite at least four of those explicitly read repository-relative paths in the
-  final guide. Reserve enough of the 20-call budget to meet these requirements.
+  final guide by copying the exact slash-separated path strings returned by
+  `read_file` (for example, `package/file.py`, not a dotted module name). Reserve
+  enough of the 20-call budget to meet these requirements.
 - Distinguish source-supported behavior from inference. Omit unsupported claims.
 - Call at most one repository tool per response. Prefer focused searches and
   narrow reads because tool output and repository access are bounded.
