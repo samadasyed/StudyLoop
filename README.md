@@ -357,7 +357,7 @@ Production execution uses `studyloop-full-experiment.service`. Inspect it with:
 ./scripts/experiment_status.sh
 systemctl status studyloop-full-experiment.service
 journalctl -u studyloop-full-experiment.service -f
-tail -F results/experiments/studyloop-full-source-grounded-v2/service.log
+tail -F results/experiments/studyloop-full-source-grounded-v2-final/service.log
 ```
 
 Stop safely with `sudo systemctl stop studyloop-full-experiment.service` and

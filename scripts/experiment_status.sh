@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-state="$repo_dir/results/experiments/studyloop-full-source-grounded-v2/state.json"
+state="$repo_dir/results/experiments/studyloop-full-source-grounded-v2-final/state.json"
 if [[ ! -f "$state" ]]; then
   echo "StudyLoop full experiment has not created a checkpoint."
   exit 1

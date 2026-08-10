@@ -268,6 +268,11 @@ def generate_studyloop_guide(
             minimum_distinct_reads=(
                 4 if settings.require_source_grounding and require_frozen_model else 0
             ),
+            excluded_read_paths={
+                str(json.loads(call.arguments_json).get("path"))
+                for call in survey.tool_calls
+                if call.name == "read_file" and call.error is None
+            },
         )
         stages.append(grounded_answers)
 
@@ -398,6 +403,7 @@ def _run_stage(
     max_final_tokens: int | None = None,
     final_followup_prompt: str | None = None,
     minimum_distinct_reads: int = 0,
+    excluded_read_paths: set[str] | None = None,
 ) -> FrozenStudyStage:
     stage_started = time.monotonic()
     stage_recoveries: list[str] = []
@@ -429,12 +435,14 @@ def _run_stage(
                     and isinstance(call.arguments, dict)
                     and call.arguments.get("path")
                 }
-                if len(paths) >= minimum_distinct_reads:
+                new_paths = paths - (excluded_read_paths or set())
+                if len(new_paths) >= minimum_distinct_reads:
                     return None
                 return (
                     f"This stage requires read_file on {minimum_distinct_reads} "
-                    f"distinct source files; only {len(paths)} are complete. "
-                    "Continue with read_file for a new important path."
+                    f"new distinct source files not read in earlier stages; only "
+                    f"{len(new_paths)} are complete. Continue with read_file for "
+                    "a different important path."
                 )
 
             run_arguments["readiness_validator"] = readiness

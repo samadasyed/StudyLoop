@@ -15,8 +15,8 @@ Restart=on-failure
 RestartSec=30
 TimeoutStopSec=30
 KillSignal=SIGINT
-StandardOutput=append:/home/samad/StudyLoop/StudyLoop/results/experiments/studyloop-full-source-grounded-v2/service.log
-StandardError=append:/home/samad/StudyLoop/StudyLoop/results/experiments/studyloop-full-source-grounded-v2/service.log
+StandardOutput=append:/home/samad/StudyLoop/StudyLoop/results/experiments/studyloop-full-source-grounded-v2-final/service.log
+StandardError=append:/home/samad/StudyLoop/StudyLoop/results/experiments/studyloop-full-source-grounded-v2-final/service.log
 
 [Install]
 WantedBy=multi-user.target

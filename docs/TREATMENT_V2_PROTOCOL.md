@@ -34,6 +34,10 @@ Cheatsheet remains a single one-pass session. The prompts tell each method how
 to reserve its existing budget for the shared evidence requirement without
 adding repository access.
 
+For StudyLoop, the grounded-answer readiness check excludes paths already read
+during survey. This makes the two survey reads plus four grounded-answer reads
+six globally distinct sources rather than merely six stage-local operations.
+
 The validation pilot is repository-only: generate one guide per method in an
 isolated v2 namespace, verify hashes and provenance, mechanically audit the two
 requirements above, and inspect that cited paths exist in the pinned DSPy

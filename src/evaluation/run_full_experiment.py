@@ -40,7 +40,7 @@ from src.agents.client import OllamaChatClient
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-EXPERIMENT_NAME = "studyloop-full-source-grounded-v2"
+EXPERIMENT_NAME = "studyloop-full-source-grounded-v2-final"
 DEFAULT_ROOT = PROJECT_ROOT / "results" / "experiments" / EXPERIMENT_NAME
 STATE_NAME = "state.json"
 CONDITIONS = ("base", "cheatsheet", "studyloop")
