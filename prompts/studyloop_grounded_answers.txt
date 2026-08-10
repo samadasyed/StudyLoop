@@ -1,10 +1,13 @@
 prompt_name: studyloop_grounded_answers
-version: 0.1.0
+version: 0.2.0
 
 Answer all eight supplied self-questions using the repository tools.
 
 - Ground important claims in source and cite repository-relative file paths and
   symbols.
+- Across the full StudyLoop run, a valid guide requires `read_file` on at least
+  six distinct source files. Explicitly read at least four new source files in
+  this stage and use the remaining calls for the most consequential gaps.
 - Distinguish direct evidence from inference.
 - Mark unresolved uncertainty instead of guessing.
 - Correct weaknesses or unsupported assumptions inherited from the survey or

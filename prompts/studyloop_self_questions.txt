@@ -1,5 +1,5 @@
 prompt_name: studyloop_self_questions
-version: 0.1.0
+version: 0.2.0
 
 Generate exactly eight questions that test whether the repository survey and
 concept map amount to genuine understanding.

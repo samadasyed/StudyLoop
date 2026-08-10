@@ -109,6 +109,7 @@ def settings(output_root: Path) -> StudyLoopSettings:
     return StudyLoopSettings(
         repository_path=FIXTURES / "repo",
         output_root=output_root,
+        require_source_grounding=False,
         model="fake-gemma",
         model_digest=None,
         expected_repository_commit=None,
@@ -263,7 +264,10 @@ class StudyLoopGenerationTest(TestCase):
         self.assertEqual(len(guide.provenance.study_prompt_hashes), 6)
         self.assertEqual(
             json.loads(guide.provenance.method_settings_json),
-            {"self_question_count": 8},
+            {
+                "self_question_count": 8,
+                "treatment_protocol": "source-grounded-v2",
+            },
         )
         self.assertEqual(len(guide.tool_calls), 2)
         self.assertEqual(guide.files_read, ("sample.py",))

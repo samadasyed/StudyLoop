@@ -1,8 +1,9 @@
 # StudyLoop experiment protocol
 
-Status: frozen through the completed and audited five-question joint Search-5
-engineering pilot. Base, Cheatsheet, and StudyLoop all ran end to end; the full
-30-question, multi-budget experiment has not run.
+Status: v1 is frozen through the completed joint pilot. The source-grounded v2
+treatment revision is preregistered in
+[TREATMENT_V2_PROTOCOL.md](TREATMENT_V2_PROTOCOL.md) as the gate for the full
+30-question, multi-budget experiment.
 
 ## Research question
 
@@ -53,6 +54,10 @@ output namespace as described in the
 [joint-pilot next gate](JOINT_PILOT_RESULTS.md#next-gate).
 
 The primary experiment fixes `study_thinking=false`.
+
+The full experiment uses the separately versioned v2 manipulation. V1 artifacts
+remain excluded and are not eligible for resume reconciliation in the v2 output
+namespace.
 
 Cheatsheet produces one guide and StudyLoop produces one guide. Each guide is
 frozen and hashed before evaluation, then reused for both evaluation-thinking

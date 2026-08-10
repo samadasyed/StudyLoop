@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 import time
@@ -40,6 +41,7 @@ from src.studying.guides import (
     freeze_tool_calls,
     load_frozen_guide,
     write_frozen_guide,
+    validate_source_grounding,
 )
 
 
@@ -67,6 +69,7 @@ class CheatsheetSettings:
     max_tool_output_chars: int = 4_000
     max_tool_calls: int = CHEATSHEET_TOOL_CALL_LIMIT
     study_thinking: bool = False
+    require_source_grounding: bool = True
 
     def validate(self, *, require_frozen_model: bool) -> None:
         if not self.repository_path.is_dir():
@@ -245,7 +248,11 @@ def generate_cheatsheet(
                         max_tool_calls=CHEATSHEET_TOOL_CALL_LIMIT,
                     ),
                 ),
-                method_settings_json="{}",
+                method_settings_json=json.dumps(
+                    {"treatment_protocol": "source-grounded-v2"},
+                    sort_keys=True,
+                    separators=(",", ":"),
+                ),
                 source_commit=source_commit,
                 harness_commit=optional_git_revision(PROJECT_ROOT),
                 model=client.model,
@@ -260,6 +267,8 @@ def generate_cheatsheet(
             ),
             stages=(stage,),
         )
+        if settings.require_source_grounding and require_frozen_model:
+            validate_source_grounding(guide)
         write_frozen_guide(artifact_path, guide)
         logger.write(
             "study_completed",

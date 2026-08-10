@@ -31,6 +31,7 @@ benchmark submission.
 | Resumable 30-cell joint Search-5 runner | Completed |
 | Frozen study guides | Generated and audited |
 | Joint five-question Search-5 pilot | Completed and audited |
+| Source-grounded v2 treatment gate | Implemented; repository-only pilot pending |
 | Full 30-question, multi-budget experiment | Not run |
 
 The full offline suite passes 67 tests, including all 35 pre-existing Base
@@ -143,7 +144,8 @@ performance ranking. The successful Cheatsheet and StudyLoop runs each used
 only one broad repository `glob` and no source-file reads. Both resulting
 guides were generic, and neither contained the GEPA details needed by this
 narrow question cluster. The current study prompts should therefore not be
-scaled unchanged to the full experiment.
+scaled unchanged to the full experiment. The preregistered replacement is the
+[source-grounded v2 treatment](docs/TREATMENT_V2_PROTOCOL.md).
 
 See the complete [joint pilot results](docs/JOINT_PILOT_RESULTS.md) for paired
 descriptive effects, exact five-question resample intervals, compute, grader

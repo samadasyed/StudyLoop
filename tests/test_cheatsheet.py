@@ -95,6 +95,7 @@ def study_settings(
     return CheatsheetSettings(
         repository_path=FIXTURES / "repo",
         output_root=output_root,
+        require_source_grounding=False,
         model=model,
         model_digest=None,
         expected_repository_commit=None,

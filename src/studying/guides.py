@@ -12,10 +12,40 @@ STUDY_TOOL_CALL_LIMIT = 20
 FROZEN_GUIDE_TOKEN_LIMIT = 2_048
 FROZEN_GUIDE_SCHEMA_VERSION = 1
 GUIDE_CONDITIONS = {"cheatsheet", "studyloop"}
+MIN_EXPLICIT_SOURCE_READS = 6
+MIN_GUIDE_SOURCE_CITATIONS = 4
 
 
 class FrozenGuideError(RuntimeError):
     """Raised when guide generation or frozen-guide validation is invalid."""
+
+
+def validate_source_grounding(guide: "FrozenGuide") -> None:
+    """Enforce the v2 condition-neutral treatment-fidelity manipulation."""
+    explicit_paths: set[str] = set()
+    for call in guide.tool_calls:
+        if call.name != "read_file" or call.error is not None:
+            continue
+        try:
+            arguments = json.loads(call.arguments_json)
+        except json.JSONDecodeError:
+            continue
+        path = arguments.get("path")
+        if isinstance(path, str) and path.strip():
+            explicit_paths.add(path.strip())
+    if len(explicit_paths) < MIN_EXPLICIT_SOURCE_READS:
+        raise FrozenGuideError(
+            "Frozen guide failed source grounding: expected at least "
+            f"{MIN_EXPLICIT_SOURCE_READS} distinct successful read_file paths, "
+            f"got {len(explicit_paths)}"
+        )
+    cited_paths = {path for path in explicit_paths if path in guide.guide}
+    if len(cited_paths) < MIN_GUIDE_SOURCE_CITATIONS:
+        raise FrozenGuideError(
+            "Frozen guide failed source grounding: expected at least "
+            f"{MIN_GUIDE_SOURCE_CITATIONS} explicitly read paths in the final guide, "
+            f"got {len(cited_paths)}"
+        )
 
 
 @dataclass(frozen=True)

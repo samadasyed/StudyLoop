@@ -40,6 +40,7 @@ from src.studying.guides import (
     GuideProvenance,
     freeze_tool_calls,
     write_frozen_guide,
+    validate_source_grounding,
 )
 
 
@@ -84,6 +85,7 @@ class StudyLoopSettings:
     max_output_tokens: int = FROZEN_GUIDE_TOKEN_LIMIT
     max_tool_output_chars: int = 4_000
     study_thinking: bool = False
+    require_source_grounding: bool = True
     self_question_count: int = STUDYLOOP_SELF_QUESTION_COUNT
     stage_budgets: tuple[FrozenStageBudget, ...] = STUDYLOOP_STAGE_BUDGETS
 
@@ -329,7 +331,10 @@ def generate_studyloop_guide(
                 study_prompt_hashes=prompt_hashes,
                 stage_tool_budgets=settings.stage_budgets,
                 method_settings_json=json.dumps(
-                    {"self_question_count": settings.self_question_count},
+                    {
+                        "self_question_count": settings.self_question_count,
+                        "treatment_protocol": "source-grounded-v2",
+                    },
                     sort_keys=True,
                     separators=(",", ":"),
                 ),
@@ -347,6 +352,8 @@ def generate_studyloop_guide(
             ),
             stages=tuple(stages),
         )
+        if settings.require_source_grounding and require_frozen_model:
+            validate_source_grounding(guide)
         write_frozen_guide(artifact_path, guide)
         logger.write(
             "study_completed",

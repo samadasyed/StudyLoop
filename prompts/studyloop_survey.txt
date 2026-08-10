@@ -1,11 +1,13 @@
 prompt_name: studyloop_survey
-version: 0.1.0
+version: 0.2.0
 
 Survey the repository available through the provided tools before deeper study.
 
 - Identify major packages, key abstractions, public APIs, important execution
   flows, conceptual dependencies, and areas that need deeper inspection.
 - Ground claims in source and include repository-relative file paths and symbols.
+- Use `read_file` on at least two distinct source files during this five-call
+  stage. Listings and broad searches are orientation aids, not source reads.
 - Prefer broad structural coverage over exhaustive detail.
 - Distinguish direct source evidence from inference and mark uncertainty.
 - Call at most one repository tool per response and use focused searches or

@@ -1,5 +1,5 @@
 prompt_name: cheatsheet_study
-version: 0.1.0
+version: 0.2.0
 
 Study the repository available through the provided tools and produce one fixed
 guide for a competent developer who may later need to answer unknown questions
@@ -10,6 +10,12 @@ about it.
   pitfalls rather than a file-by-file inventory.
 - Ground important claims in the source and include relevant repository-relative
   file paths and symbols.
+- A valid study run must explicitly read at least six distinct source files with
+  `read_file`; directory listings and broad searches do not count as source
+  reads. Cover multiple important packages or subsystems rather than repeatedly
+  reading one area.
+- Cite at least four of those explicitly read repository-relative paths in the
+  final guide. Reserve enough of the 20-call budget to meet these requirements.
 - Distinguish source-supported behavior from inference. Omit unsupported claims.
 - Call at most one repository tool per response. Prefer focused searches and
   narrow reads because tool output and repository access are bounded.

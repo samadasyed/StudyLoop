@@ -1,5 +1,5 @@
 prompt_name: studyloop_critique
-version: 0.1.0
+version: 0.2.0
 
 Critique the supplied repository understanding and grounded answers.
 
@@ -10,6 +10,9 @@ and explanations that cannot be tied to repository source.
 - Use the repository tools selectively to verify the most consequential doubts.
 - Call at most one repository tool per response.
 - Cite repository-relative paths and symbols for corrections.
+- Use `read_file` for consequential verification; a listing or broad search is
+  not sufficient evidence. If six distinct source files have not yet been read
+  across the run, use this stage to close that deficit.
 - Preserve unresolved uncertainty rather than inventing certainty.
 - Do not use or infer evaluation questions, rubrics, answers, evidence, or topic
   labels.

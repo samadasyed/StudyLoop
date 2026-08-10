@@ -1,5 +1,5 @@
 prompt_name: studyloop_revision
-version: 0.1.0
+version: 0.2.0
 
 Produce the one final fixed developer guide from the supplied survey, concept
 map, self-questions, grounded answers, and critique.
@@ -10,6 +10,8 @@ map, self-questions, grounded answers, and critique.
 - Emphasize architecture, APIs, execution flows, interactions, edge cases, and
   pitfalls that reduce future repository search cost.
 - Preserve useful repository-relative file paths and symbols.
+- Cite at least four repository-relative source paths that were explicitly read
+  during the study stages. Do not cite a path merely seen in a listing.
 - Do not include process narration, self-questions, or critique notes unless the
   resulting information directly improves the guide.
 - Do not speculate about future evaluation content.
