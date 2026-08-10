@@ -396,7 +396,7 @@ def finalize(root: Path, state: dict[str, Any]) -> None:
     atomic_json(root / "run_manifest.json", manifest)
 
 
-def run(root: Path) -> None:
+def run(root: Path, *, prepare_only: bool = False) -> None:
     commit = git_commit()
     state_path = root / STATE_NAME
     state = load_state(state_path, commit)
@@ -408,6 +408,10 @@ def run(root: Path) -> None:
         state["configuration"]["question_ids"] = list(ids)
         state["cells"] = build_plan(ids)
         save(state_path, state)
+    if prepare_only:
+        state["status"] = "prepared"
+        save(state_path, state)
+        return
     state["status"] = "running"; state.setdefault("run_started_at", now()); save(state_path, state)
     for cell in state["cells"]:
         guide_hash = state["guides"].get(cell["condition"], {}).get("guide_sha256")
@@ -444,9 +448,13 @@ def run(root: Path) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output-root", type=Path, default=DEFAULT_ROOT)
+    parser.add_argument(
+        "--prepare-only", action="store_true",
+        help="Generate/audit guides and freeze the 540-cell plan without evaluation.",
+    )
     args = parser.parse_args()
     try:
-        run(args.output_root.resolve())
+        run(args.output_root.resolve(), prepare_only=args.prepare_only)
     except Exception as exc:
         print(f"fatal: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
         return 1

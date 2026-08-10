@@ -348,6 +348,9 @@ set -a; source .env; set +a
 .venv/bin/python -m src.evaluation.run_full_experiment
 ```
 
+Use `--prepare-only` for the repository-only treatment pilot and plan audit;
+rerunning without that flag resumes the same frozen checkpoint.
+
 Production execution uses `studyloop-full-experiment.service`. Inspect it with:
 
 ```bash
