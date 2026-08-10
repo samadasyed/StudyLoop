@@ -335,6 +335,32 @@ or rerun it unless intentionally reproducing the frozen engineering result.
 
 ## Outputs
 
+## Full source-grounded v2 experiment
+
+The full runner creates an isolated, atomic checkpoint and sequentially runs
+the 540 cells defined in the v2 protocol. It generates and validates both guides
+before loading evaluation items, retries each failed evaluation at most three
+times, reconciles completed raw trajectories on restart, and continues past a
+terminal per-cell failure:
+
+```bash
+set -a; source .env; set +a
+.venv/bin/python -m src.evaluation.run_full_experiment
+```
+
+Production execution uses `studyloop-full-experiment.service`. Inspect it with:
+
+```bash
+./scripts/experiment_status.sh
+systemctl status studyloop-full-experiment.service
+journalctl -u studyloop-full-experiment.service -f
+tail -F results/experiments/studyloop-full-source-grounded-v2/service.log
+```
+
+Stop safely with `sudo systemctl stop studyloop-full-experiment.service` and
+resume idempotently with `sudo systemctl start studyloop-full-experiment.service`.
+The service does not restart after a successful completed run.
+
 A standalone evaluation run writes:
 
 ```text
