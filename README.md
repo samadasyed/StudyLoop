@@ -31,10 +31,10 @@ benchmark submission.
 | Resumable 30-cell joint Search-5 runner | Completed |
 | Frozen study guides | Generated and audited |
 | Joint five-question Search-5 pilot | Completed and audited |
-| Source-grounded v2 treatment gate | Implemented; repository-only pilot pending |
-| Full 30-question, multi-budget experiment | Not run |
+| Source-grounded v2 treatment gate | Implemented and repository-only pilot passed |
+| Full 30-question, multi-budget experiment | Running locally; generated state is not published |
 
-The full offline suite passes 67 tests, including all 35 pre-existing Base
+The full offline suite passes 69 tests, including all 35 pre-existing Base
 tests. The harness pins the model and data revisions, keeps Ollama on a
 loopback-only connection, confines repository tools to the target checkout,
 preserves raw failures, and records model, prompt, token, tool, file, runtime,
@@ -159,9 +159,8 @@ and trajectory audits, guide provenance, limitations, and the next gate.
 - A private Ollama endpoint containing the pinned Gemma model
 - An OpenAI API key for grading only
 
-The documented environment used Ollama 0.32.5 and an SSH tunnel exposing the
-remote loopback service locally at `127.0.0.1:11435`. Do not expose the Ollama
-port publicly.
+The documented environment uses Ollama 0.32.5 on the same Linux host at the
+loopback-only endpoint `127.0.0.1:11434`. Do not expose the Ollama port publicly.
 
 ## Setup
 
@@ -363,6 +362,11 @@ tail -F results/experiments/studyloop-full-source-grounded-v2-final/service.log
 Stop safely with `sudo systemctl stop studyloop-full-experiment.service` and
 resume idempotently with `sudo systemctl start studyloop-full-experiment.service`.
 The service does not restart after a successful completed run.
+
+For a clean cloud reproduction—including exact model/digest checks, pinned
+inputs, preflight, preparation-only guide validation, portable systemd install,
+launch, monitoring, and backup boundaries—follow
+[CLOUD_RUN.md](docs/CLOUD_RUN.md).
 
 A standalone evaluation run writes:
 
