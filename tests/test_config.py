@@ -33,6 +33,12 @@ class RunSettingsTest(TestCase):
                 require_credentials=True
             )
 
+    def test_live_protocol_rejects_custom_openai_base_url(self) -> None:
+        with self.assertRaisesRegex(ConfigurationError, "unset OPENAI_BASE_URL"):
+            settings(grader_base_url="https://example.com/v1").validate(
+                require_credentials=True
+            )
+
     def test_live_protocol_rejects_a_different_model_digest(self) -> None:
         with self.assertRaisesRegex(ConfigurationError, "frozen Gemma model digest"):
             settings(ollama_model_digest="different").validate(

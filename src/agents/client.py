@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import socket
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 from dataclasses import dataclass
@@ -129,6 +130,20 @@ JsonRequester = Callable[
 ]
 
 
+def _require_loopback_http_url(url: str) -> None:
+    parsed = urllib.parse.urlparse(url)
+    if (
+        parsed.scheme not in {"http", "https"}
+        or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}
+        or parsed.username is not None
+        or parsed.password is not None
+    ):
+        raise OllamaError(
+            "Ollama requests require an HTTP(S) loopback URL without embedded "
+            "credentials"
+        )
+
+
 class OllamaChatClient:
     """Ollama chat adapter used only for Gemma studying and answering."""
 
@@ -145,6 +160,7 @@ class OllamaChatClient:
         thinking: bool,
         requester: JsonRequester | None = None,
     ) -> None:
+        _require_loopback_http_url(base_url)
         self.model = model
         self.base_url = base_url.rstrip("/")
         self.timeout_seconds = timeout_seconds
@@ -610,6 +626,7 @@ def _request_json(
     payload: dict[str, Any] | None,
     timeout_seconds: float,
 ) -> dict[str, Any]:
+    _require_loopback_http_url(url)
     data = (
         json.dumps(payload, ensure_ascii=False).encode("utf-8")
         if payload is not None
@@ -622,7 +639,10 @@ def _request_json(
         method=method,
     )
     try:
-        with urllib.request.urlopen(request, timeout=timeout_seconds) as response:
+        # URL scheme, host, and embedded credentials are constrained above.
+        with urllib.request.urlopen(  # nosec B310
+            request, timeout=timeout_seconds
+        ) as response:
             raw_body = response.read()
     except urllib.error.HTTPError as exc:
         body = exc.read().decode("utf-8", errors="replace")

@@ -1,6 +1,6 @@
 # Source-grounded treatment v2 protocol
 
-Status: preregistered implementation gate for the full 30-question experiment.
+Status: frozen treatment used by the completed full 30-question experiment.
 
 The v1 joint pilot completed mechanically but did not establish a meaningful
 study manipulation: both successful study runs used one broad repository glob
@@ -45,13 +45,16 @@ checkout. It must not load StudyBench or make an OpenAI grading call. Passing
 this pilot validates manipulation and execution, not guide quality or expected
 benchmark performance.
 
-After a passing pilot, the exact two frozen guides are reused unchanged across
-all applicable full-run cells. The full design is:
+After the repository-only validation passed, the exact two frozen guides were
+reused unchanged across all applicable full-run cells. The full design was:
 
 ```text
 30 questions x 3 study methods x 3 tool budgets x 2 evaluation-thinking modes
 = 540 evaluation trajectories
 ```
 
-The full run uses a new output namespace and never imports v1 scores or raw
-trajectories.
+The completed run used the isolated
+`studyloop-full-source-grounded-v2-final` namespace and never imported v1 scores
+or raw trajectories. Final outcomes and the frozen configuration are reported
+in [FULL_EXPERIMENT_RESULTS.md](FULL_EXPERIMENT_RESULTS.md) and
+[EXPERIMENT_PROTOCOL.md](EXPERIMENT_PROTOCOL.md).

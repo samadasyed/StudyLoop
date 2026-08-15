@@ -119,6 +119,11 @@ class RunSettings:
                 "The frozen grader model is "
                 f"{DEFAULT_GRADER_MODEL}; received {self.grader_model}"
             )
+        if require_credentials and self.grader_base_url is not None:
+            raise ConfigurationError(
+                "Live primary-protocol grading must use the official OpenAI "
+                "endpoint; unset OPENAI_BASE_URL"
+            )
         if require_credentials and not self.grader_api_key:
             raise ConfigurationError(
                 "OPENAI_API_KEY is required only for the GPT-5.6 Sol grader. "

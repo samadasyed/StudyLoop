@@ -37,6 +37,27 @@ def client(requester: FakeRequester, *, thinking: bool = False) -> OllamaChatCli
 
 
 class OllamaChatClientTest(TestCase):
+    def test_client_rejects_non_loopback_or_non_http_urls(self) -> None:
+        requester = FakeRequester([])
+        for base_url in (
+            "file:///tmp/ollama",
+            "http://example.com:11434",
+            "http://user:password@127.0.0.1:11434",
+        ):
+            with self.subTest(base_url=base_url):
+                with self.assertRaisesRegex(OllamaError, "loopback URL"):
+                    OllamaChatClient(
+                        model=MODEL,
+                        base_url=base_url,
+                        timeout_seconds=30,
+                        temperature=0,
+                        seed=42,
+                        context_length=32_768,
+                        max_output_tokens=1_024,
+                        thinking=False,
+                        requester=requester,
+                    )
+
     def test_health_check_pins_digest_and_capabilities(self) -> None:
         requester = FakeRequester(
             [

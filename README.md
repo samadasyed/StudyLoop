@@ -1,171 +1,94 @@
 # StudyLoop
 
-StudyLoop is a small, inspectable research artifact asking whether an AI agent
-learns a codebase more effectively through active self-questioning and revision
-than through a one-pass cheatsheet.
+StudyLoop is an inspectable research harness for testing whether an AI agent
+benefits from studying a codebase before it sees the questions it will later
+answer.
 
-The experiment uses the DSPy subset of StudyBench and compares three
-exam-agnostic conditions:
+The completed experiment compared three exam-agnostic conditions on the 30
+DSPy questions in StudyBench:
 
 1. **Base** — no precomputed study artifact.
-2. **Cheatsheet** — one guide produced in a single repository-study session.
-3. **StudyLoop** — a guide produced through survey, self-questioning, grounded
-   answering, critique, and revision.
+2. **Cheatsheet** — one source-grounded guide written in a single study session.
+3. **StudyLoop** — survey, concept map, self-questions, grounded answers,
+   critique, and revision into one guide.
 
-Study stages cannot access evaluation questions, gold answers, rubrics,
-benchmark evidence, topic labels, or summaries derived from the exam. Guides
-are frozen before evaluation.
+The guides were created before any benchmark question was loaded, then hashed
+and reused unchanged. StudyLoop does not train model weights or preserve memory
+between questions; it tests the usefulness of a reusable external study
+artifact.
 
-## Project status
+## Result in brief
 
-This repository is a work-in-progress research release, not a completed
-benchmark submission.
-
-| Component | Status |
-| --- | --- |
-| Base evaluation harness | Implemented and tested |
-| Evaluation thinking on/off | Implemented as a separate factor |
-| Resumable five-question Base pilot | Completed |
-| Cheatsheet harness | Implemented, tested, and run |
-| StudyLoop harness | Implemented, tested, and run |
-| Resumable 30-cell joint Search-5 runner | Completed |
-| Frozen study guides | Generated and audited |
-| Joint five-question Search-5 pilot | Completed and audited |
-| Source-grounded v2 treatment gate | Implemented; repository-only pilot pending |
-| Full 30-question, multi-budget experiment | Not run |
-
-The full offline suite passes 67 tests, including all 35 pre-existing Base
-tests. The harness pins the model and data revisions, keeps Ollama on a
-loopback-only connection, confines repository tools to the target checkout,
-preserves raw failures, and records model, prompt, token, tool, file, runtime,
-and grader metadata.
-
-## Provider separation
-
-The two providers have deliberately non-overlapping roles:
+The full factorial run planned 540 trajectories:
 
 ```text
-StudyBench question
-        ↓
-Gemma 4 12B searches the pinned DSPy repository and writes the answer
-        ↓
-GPT-5.6 Sol grades the completed answer against grader-only benchmark data
+30 questions
+× 3 study methods
+× 3 repository-search budgets (Direct, Search-5, Search-20)
+× 2 evaluation-thinking modes (Off, On)
 ```
 
-- `gemma4:12b-it-qat`, served privately through Ollama, performs all repository
-  work, guide generation, and answer generation.
-- `gpt-5.6-sol`, called through the OpenAI Responses API, grades only the final
-  completed answer.
+Of those, 525 completed with a valid answer and grade. Mean lenient scores were
+12.8 for Base, 13.4 for Cheatsheet, and 15.3 for StudyLoop. StudyLoop finished
+highest in aggregate, but its paired uncertainty intervals against both
+comparators included zero. The more informative pattern was that Cheatsheet led
+all thinking-off settings, while Base became strongest when repository search
+and evaluation-time thinking were both abundant.
 
-The grader does not search the repository, answer evaluation questions, write
-study guides, or receive Gemma's thinking trace. Gemma never receives gold
-answers, rubrics, or benchmark evidence.
+This is a suggestive result from one model, one repository, and one guide per
+study method—not evidence that StudyLoop is generally superior. See the
+[full results and limitations](docs/FULL_EXPERIMENT_RESULTS.md).
 
-## Experimental design
+## What this repository provides
 
-The planned factorial experiment separates studying method from
-evaluation-time thinking:
+- A provider-separated evaluation harness: local Gemma studies and answers;
+  GPT-5.6 Sol grades completed answers only.
+- Root-confined `glob`, `grep`, and `read_file` tools with complete JSONL
+  trajectory logging.
+- Frozen-guide contracts with hashes, provenance, and source-grounding checks.
+- Individual-cell and resumable 540-cell experiment runners.
+- Versioned prompts, offline tests, cloud preflight, and optional systemd
+  deployment helpers.
+- A reproducibility record and a separately packaged raw-results release.
 
-| Factor | Levels |
-| --- | --- |
-| Study method | Base, Cheatsheet, StudyLoop |
-| Evaluation thinking | Off, On |
-| Evaluation tool budget | Direct, Search-5, Search-20 |
-
-The full design contains 18 cells and 30 paired questions, or 540 evaluation
-trajectories. Primary analysis will compare score against actual generated
-compute as well as nominal tool budgets.
-
-The fixed StudyLoop process is:
+The critical data boundary is:
 
 ```text
-survey repository
-→ build concept map
-→ generate self-questions
-→ answer using repository tools
-→ critique weak or unsupported understanding
-→ revise one fixed guide
-→ freeze and hash the guide
-→ evaluate on unseen questions
+pinned DSPy repository + unseen StudyBench question
+                    ↓
+Gemma 4 12B studies, searches, and writes the answer
+                    ↓
+GPT-5.6 Sol receives the completed answer and grader-only material
 ```
 
-The protocol, data boundaries, recovery rules, and fixed grader are specified
-in [the experiment protocol](docs/EXPERIMENT_PROTOCOL.md).
+Gemma never receives gold answers, rubrics, benchmark evidence, topic labels,
+or exam-derived summaries. The grader receives neither the study condition nor
+Gemma's private thinking trace.
 
-## Base pilot result
+## Quick start
 
-The completed v3 engineering pilot evaluated the first five pinned DSPy items
-under Base/Search-5 with evaluation thinking off and on. All ten cells completed
-and made exactly ten included grading calls.
-
-| Metric | Thinking off | Thinking on |
-| --- | ---: | ---: |
-| Mean lenient score | 15.8 | 26.8 |
-| Mean strict score | 0.0 | 0.0 |
-| Mean runtime per answer | 8.5 min | 17.8 min |
-| Total runtime | 42.3 min | 88.9 min |
-| Answerer output tokens | 7,032 | 12,389 |
-
-The official paired mean lenient difference was +11 points, but the five
-questions form one narrow GEPA topic cluster and the paired interval crossed
-zero. One 42-point grader decision was materially debatable; changing only that
-decision reduces the descriptive difference to +2.6. The official frozen-grader
-result and the conservative sensitivity analysis are both retained.
-
-This pilot validates the engineering path. It does not establish a general
-benefit from thinking or from any study method. See the complete
-[Day 2 results](docs/DAY2_RESULTS.md) and the earlier
-[Day 1 results](docs/PILOT_RESULTS.md).
-
-## Joint pilot result
-
-The completed joint Search-5 engineering pilot generated one frozen
-Cheatsheet, one frozen StudyLoop guide, and 30 evaluation trajectories:
-
-```text
-5 fixed questions x 3 study methods x 2 evaluation-thinking modes
-```
-
-All 30 cells completed on their first evaluation attempt. Mean lenient scores
-were:
-
-| Study method | Thinking off | Thinking on | Across both modes |
-| --- | ---: | ---: | ---: |
-| Base | 10.8 | 12.2 | 11.5 |
-| Cheatsheet | 12.2 | 29.0 | 20.6 |
-| StudyLoop | 19.6 | 16.2 | 17.9 |
-
-Every strict score was zero because every answer missed at least one core
-rubric claim. An audit independently recomputed all 30 scores without finding
-a scoring or serialization error.
-
-The strongest engineering finding is a study-treatment failure rather than a
-performance ranking. The successful Cheatsheet and StudyLoop runs each used
-only one broad repository `glob` and no source-file reads. Both resulting
-guides were generic, and neither contained the GEPA details needed by this
-narrow question cluster. The current study prompts should therefore not be
-scaled unchanged to the full experiment. The preregistered replacement is the
-[source-grounded v2 treatment](docs/TREATMENT_V2_PROTOCOL.md).
-
-See the complete [joint pilot results](docs/JOINT_PILOT_RESULTS.md) for paired
-descriptive effects, exact five-question resample intervals, compute, grader
-and trajectory audits, guide provenance, limitations, and the next gate.
-
-## Requirements
+Requirements:
 
 - Python 3.11 or newer
 - [uv](https://docs.astral.sh/uv/)
-- Access to the pinned StudyBench dataset and DSPy repository revisions
-- A private Ollama endpoint containing the pinned Gemma model
-- An OpenAI API key for grading only
+- Ollama with the pinned `gemma4:12b-it-qat` model for live answer runs
+- an OpenAI API key for live grading
 
-The documented environment used Ollama 0.32.5 and an SSH tunnel exposing the
-remote loopback service locally at `127.0.0.1:11435`. Do not expose the Ollama
-port publicly.
+Install the locked environment and run the no-cost offline checks:
 
-## Setup
+```bash
+uv sync --locked
+uv lock --check
+uv run python -m compileall -q src tests
+uv run python -m unittest discover -s tests -v
+```
 
-Clone the exact external inputs into ignored artifact directories:
+The unit suite uses fixtures and does not require Ollama, StudyBench, or an
+OpenAI key.
+
+### Fetch the pinned inputs
+
+Downloaded inputs live under ignored `artifacts/` directories:
 
 ```bash
 mkdir -p artifacts/datasets artifacts/repos
@@ -180,36 +103,27 @@ git -C artifacts/repos/dspy checkout --detach \
   9cdb0aac28b2a04b064e40697ccd301872cf6a43
 ```
 
-Install the locked Python environment:
-
-```bash
-uv sync --locked
-```
-
-Copy the safe template, add the local grader key, and load it without printing
-its value:
+Copy the safe environment template and add local values without printing them:
 
 ```bash
 cp .env.example .env
+chmod 600 .env
 set -a
 source .env
 set +a
 ```
 
-`.env` is ignored. Never commit, log, paste, or send `OPENAI_API_KEY`.
+`.env` is ignored. Never commit or log `OPENAI_API_KEY`.
+The frozen live protocol rejects `OPENAI_BASE_URL` overrides so the grader key
+cannot be redirected to a custom endpoint.
 
-The harness pins:
+`OLLAMA_BASE_URL=http://127.0.0.1:11434` is appropriate when Ollama runs on the
+same host. For the documented SSH-tunnel setup, override it with
+`http://127.0.0.1:11435`. Never expose Ollama directly on a public interface.
 
-- StudyBench revision
-  `11e27d7c4e7ac98515ef383fe4bf6700ff6821f2`;
-- DSPy commit `9cdb0aac28b2a04b064e40697ccd301872cf6a43`;
-- Gemma model tag and digest;
-- a 32,768-token Ollama context;
-- GPT-5.6 Sol with high reasoning and strict Structured Outputs.
+## Run one evaluation cell
 
-## Run the Base condition
-
-Run one Search-5 question with evaluation thinking off:
+Run Base with five repository calls and evaluation thinking disabled:
 
 ```bash
 uv run python -m src.evaluation.run_exam \
@@ -218,68 +132,36 @@ uv run python -m src.evaluation.run_exam \
   --max-tool-iterations 5
 ```
 
-Add `--evaluation-thinking` for the paired thinking-on cell. Use
+Add `--evaluation-thinking` for thinking on. Set
 `--max-tool-iterations 0` for Direct or `20` for Search-20.
 
-Run or resume the frozen ten-cell Base pilot with:
+This command uses live Gemma inference and paid OpenAI grading. Review its full
+interface before adapting it:
 
 ```bash
-UV_CACHE_DIR=/tmp/studyloop-uv-cache \
-  uv run python -m src.evaluation.run_base_pilot
+uv run python -m src.evaluation.run_exam --help
 ```
 
-Live commands require the private Ollama tunnel and make paid OpenAI grading
-calls. The pilot has already completed; rerun it only when intentionally
-reproducing that engineering result.
+## Generate frozen guides
 
-## Generate and use the study guides
-
-The Cheatsheet implementation is deliberately split into two steps. Guide
-generation has no dataset argument and cannot load StudyBench items:
+Generate the one-pass guide:
 
 ```bash
 uv run python -m src.studying.cheatsheet
 ```
 
-This uses Gemma with thinking disabled, allows at most 20 root-confined
-repository tool calls, and rejects a final guide over 2,048 generated tokens.
-It writes the raw study trajectory before validation and stores the valid frozen
-guide under `results/studies/cheatsheet/`. Both locations are ignored generated
-state. The command is long-running because it uses the private Ollama model; do
-not run it casually.
-
-StudyLoop uses the same ceilings but runs a fixed six-stage process:
-
-```text
-survey (5 tools)
-→ concept map (no tools)
-→ 8 self-questions (no tools)
-→ grounded answers (12 tools)
-→ critique (3 tools)
-→ final revision (no tools)
-```
-
-Generate its frozen guide with:
+Generate the six-stage StudyLoop guide:
 
 ```bash
 uv run python -m src.studying.studyloop
 ```
 
-Every stage, intermediate artifact, prompt hash, model response, token count,
-tool call, file read, recovery, and runtime is retained in ignored generated
-state. Only the final revised guide is injected during evaluation.
+Both methods share a 20-call ceiling, a 2,048-token final-guide cap, and the v2
+source-grounding floor: at least six explicit source-file reads and at least
+four exact cited paths. Failed attempts and malformed model outputs are
+preserved. Valid guides are written beneath ignored `results/studies/` paths.
 
-After generation, pass the exact artifact to every Cheatsheet evaluation cell:
-
-```bash
-uv run python -m src.evaluation.run_exam \
-  --condition cheatsheet \
-  --guide-path results/studies/cheatsheet/<study-id>.json \
-  --question-limit 1 \
-  --max-tool-iterations 5
-```
-
-Use the equivalent command for StudyLoop:
+Pass the exact artifact to an evaluation condition:
 
 ```bash
 uv run python -m src.evaluation.run_exam \
@@ -289,155 +171,83 @@ uv run python -m src.evaluation.run_exam \
   --max-tool-iterations 5
 ```
 
-Evaluation revalidates the guide hash and provenance before loading benchmark
-items. It records the same guide hash in each raw completed-run record. The
-evaluation command makes paid OpenAI grading calls.
+The evaluator revalidates the guide content hash and provenance before loading
+benchmark items.
 
-## Reproduce the joint five-question pilot
+## Reproduce the full experiment
 
-The completed joint pilot has one resumable entry point:
+The full runner generates and validates both guides before loading evaluation
+questions, freezes an exact 540-cell plan, retries failed cells at most three
+times, and resumes from an atomic checkpoint:
 
 ```bash
 set -a
 source .env
 set +a
 
-UV_CACHE_DIR=/tmp/studyloop-uv-cache \
-  uv run python -m src.evaluation.run_joint_pilot
+uv run python -m src.evaluation.run_full_experiment --prepare-only
+uv run python -m src.evaluation.run_full_experiment
 ```
 
-Run this only from a clean committed harness revision. It first performs a
-no-cost preflight, then generates and hashes the Cheatsheet guide followed by
-the StudyLoop guide. Only after both guides pass provenance validation does it
-load the five fixed StudyBench items and execute the preregistered 30-cell
-Search-5 order. The evaluation phase makes exactly 30 Gemma answer runs and 30
-paid OpenAI grading calls when completed without retries. The two guide runs
-are additional long-running Gemma inference.
+`--prepare-only` performs the repository-only treatment validation and freezes
+the plan without starting evaluation. `--output-root PATH` creates an isolated
+experiment namespace. The runner requires a clean committed harness revision so
+that resume checks can detect protocol drift.
 
-All joint-pilot state is isolated under:
+The complete run is long-running and makes hundreds of paid grading calls. Use
+the [reproduction and deployment guide](docs/REPRODUCING.md) for hardware,
+preflight, systemd, monitoring, recovery, and backup instructions.
 
-```text
-results/pilots/joint-search5-five-question-v1/
-├── state.json
-├── raw/
-├── scores.csv
-└── studies/
-```
+## Adapt StudyLoop for another experiment
 
-The checkpoint records the committed harness revision, exact cell order, guide
-artifact and content hashes, attempts, and completed trajectories. Re-run the
-same command after an interruption; it validates existing guide hashes and
-reconciles completed JSONL trajectories before continuing. It will not read or
-append the historical Base-pilot score table.
+The main extension points are intentionally visible:
 
-The official pilot has already completed. Do not delete its ignored checkpoint
-or rerun it unless intentionally reproducing the frozen engineering result.
+- [`prompts/`](prompts/) contains every study, answer, and grading prompt.
+- [`src/evaluation/run_exam.py`](src/evaluation/run_exam.py) defines one
+  evaluation path.
+- [`src/evaluation/run_full_experiment.py`](src/evaluation/run_full_experiment.py)
+  freezes the DSPy factorial plan and resumable execution policy.
+- [`src/studying/`](src/studying/) contains the two guide generators and shared
+  provenance contract.
+- [`src/evaluation/dataset.py`](src/evaluation/dataset.py) is the StudyBench
+  adapter boundary.
 
-## Outputs
+For a new domain or design, create a new experiment name/output namespace and
+version any changed prompts or treatment rules. Do not reuse checkpoints after
+changing the model, corpus, guide, grader, factor grid, or data-separation
+policy. Keep benchmark answers and grading material inaccessible to every study
+and answer stage.
 
-## Full source-grounded v2 experiment
+## Outputs and released data
 
-The full runner creates an isolated, atomic checkpoint and sequentially runs
-the 540 cells defined in the v2 protocol. It generates and validates both guides
-before loading evaluation items, retries each failed evaluation at most three
-times, reconciles completed raw trajectories on restart, and continues past a
-terminal per-cell failure:
+Standalone runs write raw JSONL trajectories and a CSV score table under
+ignored `results/` paths. The completed full experiment additionally produced
+frozen guides, checkpoints, a canonical score table, failure analysis,
+compute summaries, and a performance-versus-compute plot.
 
-```bash
-set -a; source .env; set +a
-.venv/bin/python -m src.evaluation.run_full_experiment
-```
-
-Use `--prepare-only` for the repository-only treatment pilot and plan audit;
-rerunning without that flag resumes the same frozen checkpoint.
-
-Production execution uses `studyloop-full-experiment.service`. Inspect it with:
-
-```bash
-./scripts/experiment_status.sh
-systemctl status studyloop-full-experiment.service
-journalctl -u studyloop-full-experiment.service -f
-tail -F results/experiments/studyloop-full-source-grounded-v2-final/service.log
-```
-
-Stop safely with `sudo systemctl stop studyloop-full-experiment.service` and
-resume idempotently with `sudo systemctl start studyloop-full-experiment.service`.
-The service does not restart after a successful completed run.
-
-A standalone evaluation run writes:
-
-```text
-results/raw/<run_id>.jsonl
-results/scores.csv
-```
-
-Raw Ollama responses are saved before parsing. Gemma thinking is logged locally
-when enabled but is never sent to the grader. API keys are never serialized.
-
-Downloaded inputs, trajectories, score rows, diagnostic reports, and pilot
-checkpoints are ignored because they are generated or machine-specific research
-state. The current source release therefore includes aggregate pilot reports,
-not the private raw trajectories.
-
-## Context-capacity diagnostic
-
-The local 16K and 32K synthetic diagnostics both passed; 32K was selected as a
-compute-constrained operating point. The diagnostic does not load StudyBench
-data:
-
-```bash
-uv run python -m src.diagnostics.context_capacity
-```
-
-See [compute constraints](docs/COMPUTE_CONSTRAINTS.md) for the measurements,
-decision rule, and limitations.
-
-## Tests
-
-The offline suite does not require an API key or live Ollama model:
-
-```bash
-uv lock --check
-uv run python -m compileall -q src tests
-uv run python -m unittest discover -s tests -v
-```
-
-## Repository map
-
-```text
-prompts/                 versioned study, answer, and grading prompts
-src/agents/              provider clients, tool protocol, and agent loop
-src/diagnostics/         context-capacity diagnostic
-src/evaluation/          dataset adapter, grader, exam runner, and pilot runner
-src/studying/            frozen-guide contracts and study-condition generators
-src/logging/             JSONL trajectory and CSV score writers
-tests/                   offline acceptance and regression tests
-docs/                    protocol, compute notes, pilot plans, and results
-```
-
-## Research limitations
-
-- The completed study runs satisfied the mechanical workflow but not the
-  intended source-grounding treatment: each successful guide run used one
-  broad `glob` and no source-file reads. The current prompts should not be
-  scaled unchanged.
-- The completed pilot used five non-random questions from one topic cluster.
-- The answerer is a quantized 12B model on constrained local hardware.
-- Thinking roughly doubled runtime in the pilot and did not reliably improve
-  precise API synthesis.
-- All strict pilot scores were zero because every answer missed at least one
-  core rubric claim.
-- Raw trajectories are not part of the current source release.
+The complete 56 MB result package—including successful and failed attempts and
+Gemma thinking—is prepared as a checksummed GitHub Release asset rather than
+being added to normal Git history. Its contents, licenses, integrity checks,
+and publication status are documented in the
+[results data guide](docs/RESULTS_DATA.md).
 
 ## Documentation
 
 - [Experiment protocol](docs/EXPERIMENT_PROTOCOL.md)
+- [Source-grounded v2 treatment](docs/TREATMENT_V2_PROTOCOL.md)
+- [Full experiment results](docs/FULL_EXPERIMENT_RESULTS.md)
 - [Compute constraints](docs/COMPUTE_CONSTRAINTS.md)
-- [Five-question pilot protocol](docs/FIVE_QUESTION_PILOT.md)
-- [Day 1 results](docs/PILOT_RESULTS.md)
-- [Day 2 results](docs/DAY2_RESULTS.md)
-- [Joint pilot results](docs/JOINT_PILOT_RESULTS.md)
+- [Reproduction and deployment](docs/REPRODUCING.md)
+- [Raw results data](docs/RESULTS_DATA.md)
 
-## License
+The earlier one- and five-question engineering reports were removed from the
+current documentation path after their durable findings were incorporated into
+the protocol and final report. Their exact historical text remains available
+in Git history.
 
-StudyLoop is released under the [MIT License](LICENSE).
+## License and attribution
+
+StudyLoop is released under the [MIT License](LICENSE). StudyBench data and
+grading material are distributed under CC BY 4.0; DSPy and excerpts of its
+source are MIT-licensed. See the results data guide for release-specific
+attribution and the full report for the research citation trail.

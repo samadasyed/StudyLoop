@@ -1,0 +1,24 @@
+[Unit]
+Description=StudyLoop source-grounded v2 full experiment
+After=network-online.target ollama.service
+Requires=ollama.service
+StartLimitIntervalSec=3600
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=@RUN_USER@
+Group=@RUN_GROUP@
+WorkingDirectory=@REPO_DIR@
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=@REPO_DIR@/.env
+ExecStart=@REPO_DIR@/.venv/bin/python -m src.evaluation.run_full_experiment
+Restart=on-failure
+RestartSec=30
+TimeoutStopSec=30
+KillSignal=SIGINT
+StandardOutput=append:@REPO_DIR@/results/experiments/studyloop-full-source-grounded-v2-final/service.log
+StandardError=append:@REPO_DIR@/results/experiments/studyloop-full-source-grounded-v2-final/service.log
+
+[Install]
+WantedBy=multi-user.target

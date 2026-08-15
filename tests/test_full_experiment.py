@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import unittest
+import tempfile
+from pathlib import Path
 from unittest.mock import patch
 
 from src.evaluation import run_full_experiment as full
@@ -36,6 +38,24 @@ class FullExperimentPlanTest(unittest.TestCase):
         self.assertEqual(state["configuration"]["dataset_revision"], full.STUDYBENCH_REVISION)
         self.assertEqual(state["configuration"]["execution"], "sequential")
         self.assertEqual(state["cells"], [])
+
+    def test_checkpoint_rejects_a_different_harness_commit(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            state_path = Path(directory) / "state.json"
+            with patch.object(full, "prompt_hashes", return_value={"p": "a" * 64}):
+                full.load_state(state_path, "first")
+                with self.assertRaisesRegex(full.FullExperimentError, "differs from HEAD"):
+                    full.load_state(state_path, "second")
+
+    def test_checkpoint_rejects_configuration_drift(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            state_path = Path(directory) / "state.json"
+            with patch.object(full, "prompt_hashes", return_value={"p": "a" * 64}):
+                state = full.load_state(state_path, "commit")
+                state["configuration"]["seed"] = 7
+                full.atomic_json(state_path, state)
+                with self.assertRaisesRegex(full.FullExperimentError, "drift"):
+                    full.load_state(state_path, "commit")
 
 
 if __name__ == "__main__":

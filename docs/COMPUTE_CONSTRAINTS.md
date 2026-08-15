@@ -176,10 +176,12 @@ the answer.
 OpenAI grader token usage and cost remain separate from Gemma answerer compute
 in all tables.
 
-The one-question Base pilot measured the practical end-to-end consequence of
-these constraints: the Search-5 thinking-off cell took 475.3 seconds and the
-thinking-on cell took 1,056.1 seconds. Full pilot metrics and limitations are in
-[PILOT_RESULTS.md](PILOT_RESULTS.md).
+An early one-question engineering run illustrated the practical consequence of
+these constraints: its Search-5 thinking-off cell took 475.3 seconds and its
+thinking-on cell took 1,056.1 seconds. The completed experiment later moved the
+same frozen workload to a faster accelerator rather than changing the protocol;
+final compute and runtime measurements are reported in
+[FULL_EXPERIMENT_RESULTS.md](FULL_EXPERIMENT_RESULTS.md).
 
 ## Limitation statement
 
